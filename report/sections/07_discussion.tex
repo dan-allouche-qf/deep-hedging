@@ -1,0 +1,439 @@
+% This section is written AFTER all experiments have completed; every
+% numeric claim in it must reference an artefact under results/.
+
+\subsection{Summary of the reproduction}
+
+Of the article's four numerical sections and the quantitative claims
+tracked in Table~\ref{tab:comparison}, the present study reproduces
+the large majority within $\le 10\%$ or to the correct qualitative
+ordering, \emph{once each claim is anchored to what the article
+actually reports}.  At the article's full $N = 2 \cdot 10^7$ training
+set the headline S\&P500 result is reproduced: the deep hedge beats
+the daily-recalibrated Black--Scholes hedge at
+$T_{\mathrm{days}} = 240$ with a realised MSE ratio of
+$\input{tables/exp_5_5_20M_ratio_ms.tex}$ across
+\input{tables/exp_5_5_20M_n_seeds.tex} independent seeds at that full
+scale (against the article's reported ``around 20\% lower''), an
+ordering also confirmed across five seeds at $N = 5 \cdot 10^6$
+(deep $<$ BS in $5/5$).
+
+A re-reading of the published article against our first comparison
+table corrected two anchoring errors that had been mis-classified as
+reproduction failures.  First, the $0.99$-CVaR price $3.49$ belongs to
+the article's \emph{frictionless} section (text, p.~1285); the
+with-cost targets are the typeset table inside its Figure~5
+($5.5137$ recurrent, $6.7446$ simpler), against which our with-cost
+prices are of the right magnitude --- our simpler price in fact lands
+\emph{below} the article's.  Second, the Section~5.4 decoupling bound
+$\le 1$ holds for exact optima only; the article's own realised losses
+($1.13$ vs $5 \times 0.20$, p.~1289) give a realised ratio of $1.13$,
+statistically consistent with our multi-seed $1.35 \pm 0.30$, and our
+capacity diagnostic recovers $1.07$.  What genuinely does not
+reproduce is sharper than either of those: the \emph{architecture
+ordering} under transaction costs (the article reports recurrent
+$<$ simpler; we robustly find the opposite), discussed below.
+
+Four findings deserve a free-standing comment, separate from the
+auto-generated paragraph above and from the limitations subsection
+below.
+
+\paragraph{The Whalley--Wilmott $2/3$ exponent is recovered, in both
+Black--Scholes and Heston.}  Our initial implementation reported a
+Heston log--log slope of $8.85$ vs the article's $0.71$.  Tracing the
+discrepancy through the JSON we found a numerical bug: when the
+warm-start residual $p_0^\theta - q$ is non-negligible, some
+fine-tuned $p_\varepsilon$ end up \emph{below} $p_0^\theta$ at small
+$\varepsilon$, producing a non-positive
+$\delta_\varepsilon = p_\varepsilon - p_0^\theta$ that the original
+code clamped to $10^{-12}$ before taking $\log$; the $-27.6$ that
+ensues drags the linear regression by an order of magnitude.  After
+(i) dropping non-positive points instead of clamping and (ii) raising
+the warm-start learning rate by $10\times$ so the residual is brought
+below $0.2$, we obtain $\alpha_{\mathrm{BS}} = \input{tables/exp_5_3_slope_bs.tex}$
+and (at full BS-leg parity, $N = 1.5 \cdot 10^6$, $500$ warm-start epochs)
+$\alpha_{\mathrm{Heston}} = \input{tables/exp_5_3_slope_heston.tex}$.
+Crucially, our closed-form Whalley--Wilmott band benchmark
+(Extension, Section~\ref{sec:extensions}), which involves \emph{no}
+training at all, has a fitted slope of
+$\input{tables/ext_ww_slope.tex}$ on the very same $\varepsilon$ grid
+and rebalancing schedule: the gap to the asymptotic $2/3$ is therefore
+a property of the finite-$\varepsilon$, discretely-rebalanced regime,
+not of our optimisation.  Measured against the right reference, this is
+the cleanest reproduction in the paper.
+
+\paragraph{Section~5.3a: re-anchored targets, and the one genuine
+puzzle --- the architecture ordering.}  Correctly anchored, the
+article's with-cost $\alpha = 0.99$ prices are those of the typeset
+table inside its Figure~5: $5.5137$ (recurrent) and $6.7446$
+(simpler).  Our reproduction obtains $4.83$--$4.89$ for the simpler
+network --- \emph{below} the article's simpler price by $\sim 27\%$ ---
+and $6.52$ for the semi-recurrent one, $18\%$ above the article's
+recurrent price.  Since any feasible strategy's certainty-equivalent
+price is an upper bound on the true indifference price, a lower
+trained price indicates a \emph{better-optimised} hedge; our two-phase
+warm-start schedule (a deviation from the article, which describes no
+such schedule) plausibly explains why our simpler network out-trains
+the article's.  What our reproduction robustly contradicts is the
+article's \emph{ordering}: its footnote (p.~1284) and Figure~5 report
+the recurrent structure ``realizes a better hedging performance at a
+lower price'', whereas in our hands the simpler network wins by a wide
+margin and the semi-recurrent one is the laggard.
+
+The diagnostics we ran while chasing the (mis-anchored) $3.49$ target
+remain informative for this ordering puzzle, because they bound what
+training-side levers can do to our simpler leg.  That leg is
+\emph{not} compute-bound and \emph{not} seed-fragile: with independent
+training paths per seed at $N = 1.5 \cdot 10^6$ ($100+200$ epochs) it
+gives $p_0^\theta = $ \input{tables/exp_5_3_p0_099_simpler_ms.tex}
+(\input{tables/exp_5_3a_n_seeds.tex} seeds, all within $4.72$--$4.99$).
+This tightens an earlier shared-paths run whose $\pm 0.37$ spread was an
+artefact of a single seed reaching a $5.56$ local optimum; with
+independent paths the price is stable to $\pm 0.11$.  Weight-sharing is not the lever
+either (\texttt{rootcause\_5\_3a\_sharing.py}): replacing the $30$
+disjoint per-step networks by a single time-aware shared network moves
+the price only marginally ($5.38 \to 5.18$), and shared
+\emph{recurrent} variants are worse ($\approx 7.6$).  Nor is the
+fine-tuning schedule (\texttt{rootcause\_5\_3a\_v2.py},
+\texttt{rootcause\_5\_3a\_v3.py}): against the stable baseline of
+$4.85$, an aggressive $\alpha$-annealing with a large ($8192$) batch
+diverged ($48.9$), a gentle four-stage $\alpha$-ramp gave $11.9$, and
+a patient $250$-epoch low-learning-rate fine-tune gave $4.86$.  The
+residual non-reproduction is thus narrow and well-circumscribed: with
+the article's published information, we cannot train its
+\emph{recurrent} architecture to beat the simpler one under
+transaction costs --- a training detail its methods section does not
+specify precisely enough to settle.  Extension~4
+(Section~\ref{sec:extensions}) attacks the same question from the
+architecture side with a no-transaction-band network.
+
+\paragraph{Section~5.5: at the article's scale the deep hedge beats the
+practitioner Black--Scholes, once the feature set is corrected.}  Our first
+article-scale run ($N = 2 \cdot 10^7$, $40$ epochs, $\sim 8$~h wall-clock)
+gave deep MSE / BS MSE $= 1.44$ at $T_{\mathrm{days}} = 30$ and a catastrophic
+$14.4$ at $T_{\mathrm{days}} = 240$, which we initially recorded as a structural
+failure.  The cause turned out to be \emph{information}, not compute: feeding
+the network only $\log S_t$ forces it to infer the latent conditional
+volatility that the daily-recalibrated Black--Scholes benchmark receives for
+free from its realised-volatility filter.  Supplying the GARCH conditional
+volatility as a second feature, $I_k = (\log S_k,\ \log
+\sigma^{\mathrm{GARCH}}_k)$, and replacing the semi-recurrent network by the
+Markovian ``simpler'' variant with hidden widths $(40,40)$, removes the
+asymmetry.  Re-running at the article's full $N = 2 \cdot 10^7$, the corrected
+deep hedge achieves at $T_{\mathrm{days}} = 240$ a realised MSE of
+$3.90 \cdot 10^{-4}$ against the benchmark's $5.30 \cdot 10^{-4}$ --- a ratio of
+$0.736$: the deep hedge \emph{wins}, reproducing the article's qualitative
+ordering at the article's own training-set size.  The same ordering holds across
+five independent seeds at $N = 5 \cdot 10^6$ (deep $<$ BS in $5/5$).  At the
+shorter $T_{\mathrm{days}} = 30$ horizon \emph{on our simulated-path protocol}
+the correction closes most of the gap ($1.44 \to 1.22$) but the benchmark
+remains marginally ahead, consistent with a weekly-rebalanced one-month option
+leaving little for a learned strategy to exploit beyond the model delta.  Two
+caveats keep this residual in proportion: the article makes no simulated-path
+claim at $T_{\mathrm{days}} = 30$ --- its own $T = 30$ experiment is a
+$300$-window \emph{historical} backtest with the $\alpha = 0.75$ objective
+(mean P\&L deep $4.3$ vs BS $3.2$, p.~1290) --- and our panel therefore answers
+a question the article did not pose.  This vindicates candidate~(i) of our
+earlier diagnosis --- the feature set --- and retires the ``structural
+failure'' reading.
+
+\paragraph{Section~5.4: the decoupling ``violation'' is a
+finite-training effect the article itself exhibits.}  The bound
+$\mathrm{MSE}_5 \le 5\,\mathrm{MSE}_1$ (eq.~(36)) holds for
+\emph{exact} optima; realised, finitely-trained networks need not obey
+it --- indeed the article's own realised losses ($1.13$ for $n_H = 5$
+vs $0.20$ for $n_H = 1$, p.~1289) give a realised ratio of $1.13$.
+Our 10-seed run at $N = 8\!\cdot\!10^5$, $50$ epochs gives
+$\mathrm{ratio} = 1.35 \pm 0.30$, statistically consistent with the
+article's realised value.  The ratio is also training-dependent in a
+mechanical way: longer single-asset training reduces $\mathrm{MSE}_1$
+faster than the harder ten-instrument problem reduces
+$\mathrm{MSE}_5$, so the ratio \emph{grows} before it recovers.  Two
+diagnostics confirm this is under-optimisation, not a breach of the
+inequality.  Training both networks for
+$120$ epochs (\texttt{rootcause\_5\_4\_convergence.py}) already drives the ratio
+\emph{down} monotonically, $1.35 \to 1.19$, as the slower $10$-instrument
+network catches up.  Giving that network adequate capacity --- hidden width
+$100$ rather than the paper's $60$ --- and $300$ epochs
+(\texttt{rootcause\_5\_4\_v2.py}) closes the rest: the realised ratio becomes
+$\mathrm{MSE}_5 / (5\,\mathrm{MSE}_1) = 1.992 / (5 \times 0.371) = \mathbf{1.073}$,
+at the article's bound (eq.~(36)) to within finite-sample noise
+(\Cref{fig:5_4_recovery}).  The bound is
+therefore \emph{recovered}: the apparent violation at the paper's width and
+training budget was simply the higher-dimensional problem converging to a worse
+relative optimum, and it vanishes once that problem is properly trained.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/fig_5_4_v2_convergence.png}
+  \caption{Section~5.4 capacity diagnostic
+    (\texttt{rootcause\_5\_4\_v2.py}).  Training the ten-instrument
+    network with hidden width $100$ for $300$ epochs drives the
+    realised decoupling ratio down to $1.073$, recovering the
+    eq.~(36) bound to within finite-sample noise.}
+  \label{fig:5_4_recovery}
+\end{figure}
+
+\paragraph{What this study establishes.}  Pushing every gap towards the
+paper --- by scaling $N$ and epoch counts to article values, and by
+correcting the S\&P500 feature set --- produces a clear separation between
+gaps that \emph{closed} and gaps that did not:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Closed by a code fix:} §5.3b Heston convergence slope
+    ($8.85 \to \input{tables/exp_5_3_slope_heston.tex}$, closed-form
+    Whalley--Wilmott reference $\input{tables/ext_ww_slope.tex}$ on the
+    same grid), via the $\max(\cdot, 10^{-12})$ clamping fix in the
+    log--log regression.
+  \item \textbf{Closed by scaling:} §5.2 simpler $p_0^\theta$ at five
+    seeds ($1.98$ vs $1.94$).
+  \item \textbf{Closed by correcting the feature set, at the article's
+    full $N = 2 \cdot 10^7$:} §5.5 deep $<$ BS at $T_{\mathrm{days}} = 240$
+    (ratio $14.4 \to 0.74$) --- the headline result of Section~5.5,
+    confirmed $5/5$ across seeds.
+  \item \textbf{Closed by adequate network capacity:} the §5.4 decoupling
+    ratio $\mathrm{MSE}_5/(5\,\mathrm{MSE}_1)$, $1.35$ at the paper's network
+    width (the paper's own realised value is $1.13$), recovers to $1.073$
+    (at the bound, within finite-sample noise) once the $10$-instrument
+    network is widened to hidden $100$ and trained $300$ epochs.
+  \item \textbf{Closed by re-anchoring to the article's actual numbers:}
+    §5.3a with-cost prices --- the relevant targets are Figure~5's table
+    ($5.51$ recurrent / $6.74$ simpler), not the frictionless $3.49$;
+    our simpler price ($4.83$--$4.89$) lands \emph{below} the article's.
+  \item \textbf{Not closed:} the §5.3a \emph{architecture ordering}
+    (the article's recurrent $<$ simpler; ours reversed --- weight-sharing,
+    training scale, and several fine-tuning schedules all ruled out as the
+    cause, see above).  At the short $T_{\mathrm{days}} = 30$ S\&P500
+    horizon, on our simulated-path protocol (not the article's
+    historical-window one), the deep hedge stays marginally behind the
+    daily-recalibrated benchmark (ratio $1.22$).
+\end{itemize}
+For an independent third party without the original code or hyperparameter
+files, this is close to the practical reproduction ceiling --- and, crucially,
+the central economic claim of the paper (a model-agnostic deep hedge that beats
+the practitioner benchmark under realistic dynamics) is reproduced at the
+article's own scale.
+
+\subsection{What we reproduced and what we did not}
+
+\begin{table}[ht]
+  \centering
+  \footnotesize
+  \input{tables/comparison_table.tex}
+  \caption{Side-by-side comparison of our reproduced quantities and the
+    article's reported values.
+    \textcolor{darkgreen}{\checkmark}: matches within a tight tolerance;
+    \textcolor{orange}{\textbf{$\sim$}}: same order of magnitude / same
+    qualitative ordering, partial match;
+    \textcolor{red}{$\times$}: reproduction failed at our scale;
+    \textcolor{gray}{$\circ$}: not a paper-reported quantity (our own
+    extension or a different protocol).}
+  \label{tab:comparison}
+\end{table}
+
+\input{sections/_discussion_body.tex}
+
+\subsection{Documented deviations from the article's setup}
+
+Independent reproduction forces choices wherever the article is silent,
+and a few deliberate departures where we found its setup
+information-starved.  Table~\ref{tab:deviations} collects every known
+deviation in one place; the experiment sections cross-reference it.
+
+\begin{table}[ht]
+  \centering
+  \footnotesize
+  \input{tables/deviations_table.tex}
+  \caption{Deviations from the article's experimental setup.  Page
+    references are to the published article.  The two §5.5 rows
+    (feature set, network) are deliberate and analysed in the text;
+    the rest are choices the article leaves unspecified.}
+  \label{tab:deviations}
+\end{table}
+
+\subsection{Methodological notes from this reproduction}
+
+A few practical lessons emerged from re-implementing the article from
+scratch in PyTorch.
+
+\paragraph{The Feller-violating Heston regime needs the
+Poisson--Gamma sampler.}  Of the discretisation schemes tried for the
+CIR variance, only the exact Poisson--Gamma representation produced
+moments consistent with the closed form on the article's parameters; an
+Euler scheme with full-truncation underestimates the variance of $V_T$
+by more than $10\%$ on $T = 30/365$.  Beyond Heston-specific simulation,
+this reinforces a general lesson: in the Feller-violated regime, any
+diffusion approximation degrades and exact sampling becomes the only
+defensible choice.
+
+\paragraph{Joint OCE-$w$ optimisation is non-negotiable.}
+In an earlier prototype we estimated $w$ at each gradient step as the
+empirical $\alpha$-quantile of the current network's P\&L, plugging it
+into the Rockafellar--Uryasev form.  The training loss diverged.
+Switching to the article's prescription --- $w$ as an \texttt{nn.Parameter}
+co-optimised with the strategy weights --- restored monotone descent.
+This is consistent with the variational structure of OCE and the
+algorithmic point made by \citet{RockafellarUryasev2000}.
+
+\paragraph{The convergence-rate $\eps$-grid in Section~5.3.}
+The article states ``$\eps_i = 2^{-i+5}$ for $i = 1, \ldots, 5$'',
+which gives $\eps \in \{16, 8, 4, 2, 1\}$.  Yet Figures~10 and 11 plot
+$\log \eps$ in $[-7, -4.3]$, i.e.\ $\eps \in [10^{-3}, 10^{-2}]$.  The
+intended grid is $\eps_i = 2^{-(i+5)}$; we use this and verify the
+$2/3$ exponent.
+
+\paragraph{Heston Fourier accuracy.}
+The \citet{Lewis2001OptionValuation} integral has a slowly-decaying tail in $\eps$-shape
+because of the $1/(u^2 + 1/4)$ kernel.  Default quadrature limits of
+$u_{\max} = 60$ with $96$ Gauss-Legendre nodes (a common choice) gave
+$1.71$ for the article's call instead of the correct $1.69$.  We
+converged to $1.6919$ with $u_{\max} = 400, n = 256$.  Worth pinning
+down when comparing benchmarks.
+
+\subsection{Limitations}
+
+\paragraph{Semi-recurrent architecture is suboptimal at our scale.}
+In Section~\ref{ssec:5.2}, the semi-recurrent variant of the article
+converges to $p_0^\theta \approx 2.55$ vs $1.98$ for the simpler
+variant on the same training budget --- a $28\%$ gap that the original
+paper does not observe (their Figure~4 reports near-equivalence in the
+frictionless case).  Extension~1 (Section~\ref{sec:extensions})
+localises the effect: at small training budgets, swapping the
+semi-recurrent FFN for a shared-weight LSTM/GRU rescues training
+entirely, while at $N = 10^6$ the per-step design overtakes the
+recurrent cells.  We interpret this as evidence that the article's
+architectural choice is information-rich but optimisation-poor at
+moderate sample sizes; parameter sharing is a cheap remedy precisely
+in the data-starved regime.
+
+\paragraph{Sample size and compute for S\&P500.}  The article uses
+$N = 2 \cdot 10^7$ training paths, and we reproduce that scale exactly: the
+streaming-from-HDF5 pipeline with per-epoch checkpointing trains the full
+$2 \cdot 10^7$-path, $40$-epoch model for both horizons in $\sim 8$~h of CPU
+wall-clock on a $16$~GB Apple-Silicon laptop (peak RSS $< 4$~GB).  Multi-seed
+bands exist at \emph{both} scales: five seeds at $N = 5 \cdot 10^6$ and
+\input{tables/exp_5_5_20M_n_seeds.tex} seeds (independent training and test
+paths each) at the full $N = 2 \cdot 10^7$.  As discussed above, the deep hedge
+reproduces the article's
+$T_{\mathrm{days}} = 240$ ordering at this scale once the GARCH conditional
+volatility is supplied as a second feature; the earlier inversion was an
+information-asymmetry artefact, not a sample-size wall.  The one residual is the
+short $T_{\mathrm{days}} = 30$ horizon, where the benchmark stays marginally
+ahead (ratio $1.22$); whether a richer feature set or a longer schedule closes
+that last gap we leave to follow-up work.
+
+\paragraph{Lagrangian path for general risk measures.}
+We provide stubs for the dual representation of general convex risk
+measures (Section~4.5 of the paper), but the experiments in the body of
+this report all use OCE-type measures whose gradient flow is amenable
+to plain Adam.  A systematic implementation of the saddle-point
+problem with a Lagrange-multiplier schedule is left for future work.
+
+\paragraph{Transaction-cost specification.}  Our cost model is
+piecewise smooth in the holdings (proportional cost is $|n|$, with a
+non-differentiable kink at zero).  Adam handles this without issue in
+our experiments, but a smoother alternative such as Huber-relaxation
+would be worth exploring under high cost regimes.
+
+\subsection{What we tried and what did not work}
+
+For the reader interested in reproducing this work, a non-exhaustive
+list of attempts that did not improve our results:
+
+\paragraph{Plugging the empirical $\alpha$-quantile in lieu of the OCE
+$w$.}  In the Rockafellar--Uryasev parametrisation of CVaR, it is
+tempting to evaluate $w$ at each gradient step as the empirical
+$\alpha$-quantile of the current network's P\&L and feed that value
+back into the loss.  Training under this prescription diverged in our
+experiments (loss oscillated by an order of magnitude across
+consecutive epochs).  The article's prescription --- $w$ as a
+trainable parameter co-optimised with the network --- is not optional.
+
+\paragraph{Andersen QE on the article's parameters.}  The QE scheme
+\citep{Andersen2008Heston} is the de-facto standard for Heston
+simulation.  In our hands it loses numerical stability on the
+article's Feller-violated parameters: the non-central chi-squared
+draw with degree-of-freedom $d = 0.08$ has an extremely heavy left
+tail that the QE branch-condition cannot mask.  We obtained
+moment-consistent variance paths only by switching to a
+Poisson--Gamma mixture
+\citep{Glasserman2004MonteCarlo,BroadieKaya2006}.
+
+\paragraph{BatchNorm with running statistics.}  Our first
+implementation used the PyTorch default
+\texttt{BatchNorm1d(\textit{...}, track\_running\_stats=True)}.  On
+the semi-recurrent variant this produced a catastrophic train/eval
+mismatch (training $p_0^\theta \approx 2$, evaluation
+$p_0^\theta > 100$).  Disabling the running statistics
+(\texttt{track\_running\_stats=False}) and using batch statistics at
+evaluation time fixed the issue.  The article does not address this
+explicitly.  One fairness caveat follows from this choice: out-of-sample
+evaluation runs the deep hedge in batch-statistic mode over the full
+test set, so each path's holding is normalised by the cross-sectional
+statistics of the whole test batch --- a (small, non-temporal)
+information channel the Black--Scholes benchmark does not receive.  We
+measured its magnitude by halving the test batch: the mean holding
+shifts by $\sim 2 \cdot 10^{-3}$, far below the deep-vs-BS MSE gap, so it
+does not affect the headline ordering; we note it for completeness.
+
+\paragraph{Cold-start training of the cost-with-frictions case.}
+Training the 0.99-CVaR objective from a random initialisation,
+without a frictionless warm-start, converged to a strategy that hedged
+by holding constant positions and paid the full $|Z|$ tail.  A
+two-phase schedule (no-cost warm-start under a less extreme risk
+measure, then cost+target-$\alpha$ fine-tune) is needed; the
+per-experiment schedules are listed in Appendix~\ref{app:hyperparams}.
+The article describes no such schedule --- this is a documented
+deviation (Table~\ref{tab:deviations}).
+
+\paragraph{Increasing the batch size beyond $\sim 2{,}000$.}  We
+experimented with batches up to $16{,}384$ to leverage CPU
+vectorisation.  Validation $p_0^\theta$ degraded monotonically with
+batch size, consistent with the well-known generalisation--batch-size
+trade-off in mini-batch SGD with Adam.
+
+\subsection{Reproducibility statement}
+
+The full pipeline is reproducible end-to-end on a 2024-vintage Apple
+Silicon laptop.  Software environment used to produce the publication
+numbers:
+
+\begin{itemize}[leftmargin=*]
+\item Python 3.13.1 with PyTorch 2.12.0 (CPU build), NumPy 2.4.2,
+  SciPy 1.17.1, h5py 3.16.0, arch 8.0.0, yfinance 1.3.0, matplotlib
+  3.10.8, pandas 3.0.3.  Lower-bound pinning lives in
+  \texttt{pyproject.toml}.
+\item Input data: a single S\&P500 daily-close series
+  (\texttt{data/sp500/GSPC\_close.parquet}, SHA256
+  \texttt{85c1bf65\textellipsis 1eff5d3b}); Heston and GJR-GARCH paths
+  are simulated internally from fixed seeds and are deterministic up
+  to floating-point non-associativity.
+\item Random seeds: every experiment script declares a top-level
+  \texttt{SEEDS} list (default $\{1, 7, 42, 101, 2026\}$); the
+  comparison table reports mean $\pm$ standard deviation across these
+  five seeds for every quantity where a multi-seed JSON has been
+  produced.
+\item Reproduction commands:
+\begin{verbatim}
+make install            # pip install -e .[dev]
+make test               # pytest (full suite)
+make experiments        # single-run core pipeline (~11h CPU)
+make all-paper          # + multi-seed publication variants
+\end{verbatim}
+The single command \verb|make verify-data| checks the input-data hash
+against \texttt{data/sp500/SHA256SUM}.
+\item Wall-clock budget on the reference machine: the single-run core
+  pipeline is $\sim 11$~h; the full publication configuration with every
+  multi-seed variant and post-audit experiment (article-scale
+  multi-seed S\&P500, the NTB flagship, the historical-window backtest,
+  the budget sweep) is $\sim 2$--$3$ days, the longest single pole being
+  one article-scale $N = 2\cdot10^7$ Section~5.5 seed ($\sim 5$~h).
+  Detailed per-experiment timings are listed in \texttt{REPRODUCE.md}.
+\item Every numerical claim is traceable to a file under
+  \texttt{results/tables/} (one JSON per experiment), and every figure
+  to a PNG under \texttt{results/figures/}.  The auto-generated
+  discussion body, the comparison and deviations tables, and the
+  hyperparameter table are emitted directly from those JSON artefacts by
+  \texttt{report/build\_numbers.py} (converted to LaTeX \verb|\input|
+  files before \texttt{latexmk} is invoked); the narrative abstract,
+  the free-standing comments of this section and the conclusion quote
+  these same JSON-sourced values for readability.
+\end{itemize}

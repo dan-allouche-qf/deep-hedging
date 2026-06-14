@@ -1,0 +1,18 @@
+{
+  "section": "5.3a attempt B",
+  "n_train": 500000,
+  "eps": 0.01,
+  "article_target_p0": 3.49,
+  "results": {
+    "baseline": {
+      "p0_cvar99": 4.85231876373291,
+      "cvar99": 4.832064628601074,
+      "mean_pnl": -3.421663761138916
+    },
+    "anneal_bigbatch": {
+      "p0_cvar99": 48.93963623046875,
+      "cvar99": 9.120830535888672,
+      "mean_pnl": -2.3465778827667236
+    }
+  }
+}

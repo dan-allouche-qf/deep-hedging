@@ -1,0 +1,36 @@
+{
+  "section": "5.3a root-cause (weight sharing)",
+  "n_train": 250000,
+  "n_test": 150000,
+  "eps": 0.01,
+  "warm_epochs": 40,
+  "fine_epochs": 80,
+  "q_mc": 1.6933095455169678,
+  "article_target_p0": 3.49,
+  "results": {
+    "per_step_simpler": {
+      "p0_cvar99": 5.380547523498535,
+      "cvar99": 5.291390419006348,
+      "mean_pnl": -3.4693779945373535,
+      "n_params": 13830
+    },
+    "per_step_semirec": {
+      "p0_cvar99": 7.555860996246338,
+      "cvar99": 7.537571430206299,
+      "mean_pnl": -3.1640172004699707,
+      "n_params": 14850
+    },
+    "shared_time_simpler": {
+      "p0_cvar99": 5.174585342407227,
+      "cvar99": 5.109682559967041,
+      "mean_pnl": -3.3293540477752686,
+      "n_params": 478
+    },
+    "shared_time_recur": {
+      "p0_cvar99": 7.599484443664551,
+      "cvar99": 7.585438251495361,
+      "mean_pnl": -2.672105550765991,
+      "n_params": 512
+    }
+  }
+}

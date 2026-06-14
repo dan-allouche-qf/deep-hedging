@@ -1,0 +1,86 @@
+{
+  "t240_headline_deep_mse": {
+    "point": 0.00038802136957080755,
+    "ci_low": 0.0003714533752907818,
+    "ci_high": 0.00040513770677191093,
+    "n": 200000,
+    "B": 10000,
+    "decimals": 6
+  },
+  "t240_headline_bs_mse": {
+    "point": 0.0005255377434278802,
+    "ci_low": 0.0005073537736185816,
+    "ci_high": 0.0005445778049779226,
+    "n": 200000,
+    "B": 10000,
+    "decimals": 6
+  },
+  "t240_headline_ratio": {
+    "point": 0.7383320692437686,
+    "ci_low": 0.7145629949476995,
+    "ci_high": 0.7639401710899653,
+    "n": 200000,
+    "B": 10000,
+    "decimals": 3
+  },
+  "t30_headline_deep_mse": {
+    "point": 0.00010533364655460712,
+    "ci_low": 9.93953702386119e-05,
+    "ci_high": 0.0001118790052641999,
+    "n": 200000,
+    "B": 10000,
+    "decimals": 6
+  },
+  "t30_headline_bs_mse": {
+    "point": 8.730199947280643e-05,
+    "ci_low": 8.422275710121134e-05,
+    "ci_high": 9.099518777607261e-05,
+    "n": 200000,
+    "B": 10000,
+    "decimals": 6
+  },
+  "t30_headline_ratio": {
+    "point": 1.2065433459793478,
+    "ci_low": 1.1517166954376057,
+    "ci_high": 1.2672866326105945,
+    "n": 200000,
+    "B": 10000,
+    "decimals": 3
+  },
+  "a099_simpler_cvar99": {
+    "point": 2.975794862413406,
+    "ci_low": 2.9678322749991417,
+    "ci_high": 2.9835827402482034,
+    "n_seeds": 5,
+    "B": 2000,
+    "decimals": 3,
+    "note": "mean over seeds of per-seed bootstrap CIs"
+  },
+  "e53a_simpler_cvar99": {
+    "point": 4.7669571031570435,
+    "ci_low": 4.754145343937873,
+    "ci_high": 4.780118939702511,
+    "n_seeds": 5,
+    "B": 2000,
+    "decimals": 3,
+    "note": "mean over seeds of per-seed bootstrap CIs"
+  },
+  "ntb_cvar99": {
+    "point": 7.538640134572982,
+    "ci_low": 7.467332504150868,
+    "ci_high": 7.612881845866442,
+    "n_seeds": 5,
+    "B": 2000,
+    "decimals": 3,
+    "note": "mean over seeds of per-seed bootstrap CIs"
+  },
+  "ntb_baseline_cvar99": {
+    "point": 4.822312806415558,
+    "ci_low": 4.807885030981303,
+    "ci_high": 4.837348706263303,
+    "n_seeds": 5,
+    "B": 2000,
+    "decimals": 3,
+    "note": "mean over seeds of per-seed bootstrap CIs"
+  }
+}

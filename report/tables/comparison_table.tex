@@ -1,0 +1,25 @@
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{0.265\linewidth} >{\raggedright\arraybackslash}p{0.215\linewidth} >{\raggedright\arraybackslash}p{0.275\linewidth} c@{}}
+  \toprule
+  Sec.\ & Quantity & Paper & Ours & St. \\
+  \midrule
+  5.2 & risk-neutral price $q$ & 1.69 (text) & 1.6929 & \textcolor{darkgreen}{\checkmark} \\
+  5.2 & $p_0^\theta$ simpler ($\alpha=0.5$, 5-seed) & $\approx 1.94$ (fig.~4: ``very similar'') & $1.9825 \pm 0.0322$ & \textcolor{darkgreen}{\checkmark} \\
+  5.2 & $p_0^\theta$ semi-rec ($\alpha=0.5$) & 1.94 (text) & 2.5540 & \textcolor{orange}{\textbf{$\sim$}} \\
+  5.2 & $p_0^\theta$ ($\alpha=0.99$, no cost, 5-seed) & 3.49 (text) & $3.4885 \pm 0.7805$ & \textcolor{darkgreen}{\checkmark} \\
+  5.3a & $p_0^\theta$ semi-rec ($\alpha=0.99$, $\eps=0.01$, $N=5{\cdot}10^5$) & 5.5137 (fig.~5 table) & 6.5222 & \textcolor{orange}{\textbf{$\sim$}} \\
+  5.3a & $p_0^\theta$ simpler ($\alpha=0.99$, $\eps=0.01$, $N=5{\cdot}10^5$) & 6.7446 (fig.~5 table) & 4.8281 (ours lower) & \textcolor{orange}{\textbf{$\sim$}} \\
+  5.3a & $p_0^\theta$ simpler ($\alpha=0.99$, $\eps=0.01$, $N=1.5{\cdot}10^6$, 5-seed) & 6.7446 (fig.~5 table) & $4.7921 \pm 0.1139$ (ours lower) & \textcolor{orange}{\textbf{$\sim$}} \\
+  5.3b & Convergence slope (BS) & $2/3$ (\emph{imposed} line, fig.~10) & 0.886 & \textcolor{orange}{\textbf{$\sim$}} \\
+  5.3b & Convergence slope (Heston) & 0.71 (LSQ fit, fig.~11) & 0.869 & \textcolor{orange}{\textbf{$\sim$}} \\
+  5.4 & ratio $\mathrm{MSE}_5 / (5 \cdot \mathrm{MSE}_1)$ (10-seed) & 1.13 (realised, p.~1289) & $1.351 \pm 0.303$ & \textcolor{darkgreen}{\checkmark} \\
+  5.4 & ratio (adequate capacity: hidden=100, 300 ep) & $\le 1$ (bound for exact optima) & 1.073 & \textcolor{darkgreen}{\checkmark} \\
+  5.5 & $T=240$: deep MSE vs BS MSE ($N=2{\cdot}10^7$, simulated) & deep $\approx 20\%$ lower (text) & deep $3.90{\cdot}10^{-4}$ / BS $5.30{\cdot}10^{-4}$ (26\% lower) & \textcolor{darkgreen}{\checkmark} \\
+  5.5 & $T=240$: deep $<$ BS across seeds ($N=5{\cdot}10^6$, 5-seed) & deep $<$ BS (text) & 5/5 & \textcolor{darkgreen}{\checkmark} \\
+  5.5 & $T=240$: MSE ratio across seeds ($N=2{\cdot}10^7$, 4-seed) & deep $\approx 20\%$ lower (text) & $0.714 \pm 0.016$ (4/4 deep $<$ BS) & \textcolor{darkgreen}{\checkmark} \\
+  5.5 & $T=30$: deep MSE vs BS MSE (simulated) & \textit{n/a --- paper uses a historical-window protocol} & deep/BS $= 1.41 \pm 0.23$ (4-seed) & \textcolor{gray}{$\circ$} \\
+  5.5 & $T=30$: mean P\&L, 300 historical windows & BS 3.2, deep 4.3 (text) & BS $16.70$, deep $17.42$ & \textcolor{darkgreen}{\checkmark} \\
+  5.3b & BS slope vs closed-form WW band (same grid) & 0.926 (computed, no training) & 0.886 & \textcolor{darkgreen}{\checkmark} \\
+  Ext 1 & architecture ranking ($N=1{\cdot}10^6$, 5-seed) & \textit{not in paper} & semi-rec $7.02$, LSTM $7.96$, GRU $7.97$ (semi-recurrent best) & \textcolor{gray}{$\circ$} \\
+  Ext 4 & NTB vs warm-started baseline ($\alpha=0.99$, $\eps=0.01$, 5-seed) & \textit{not in paper} & NTB $7.5431$, baseline $4.8264$ & \textcolor{gray}{$\circ$} \\
+  \bottomrule
+\end{tabular}

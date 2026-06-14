@@ -1,0 +1,366 @@
+In this section we reproduce the four numerical experiments of Section~5
+of \citet{Buehler2019DeepHedging}.  Each subsection is self-contained
+and runnable from a single Python script under \texttt{experiments/};
+the figures and summary tables it cites are produced by that script and
+stored under \texttt{results/figures} and \texttt{results/tables}.
+
+\subsection{Heston without transaction costs}\label{ssec:5.2}
+
+\paragraph{Setup.}  We price and hedge a European call $Z = (S^1_T -
+K)^+$ with $K = s_0 = 100$ under the article's Heston calibration.  The
+hedging instruments are spot $S^1$ and a variance-swap with maturity
+$T$, so $d = 2$.  No transaction costs are charged.  The risk measure is
+the average value-at-risk at level $\alpha = 0.5$
+(\eqref{eq:avar}--\eqref{eq:cvar-oce}).  The network is the article's
+``simpler'' parametrisation, $\delta^\theta_k = F^{\theta_k}(I_k)$ with
+$I_k = (\log S^1_k, V_k)$; we also report the ``semi-recurrent''
+variant.
+
+\paragraph{Results.}
+The Monte-Carlo risk-neutral price obtained on the test set is
+$q \approx \input{tables/exp_5_2_q.tex}\,$, in close agreement with the
+article's value $q = 1.69$ obtained from QuantLib.  The deep-hedge
+indifference price is
+$p_0^\theta \approx$ \input{tables/exp_5_2_p0_simpler.tex} for the
+simpler architecture and
+$p_0^\theta \approx \input{tables/exp_5_2_p0_recurrent.tex}\,$ for the
+semi-recurrent variant; both exceed $q$ as required by
+Proposition~3.6(ii) of the article.
+
+\paragraph{Note on the simpler-vs-recurrent gap.}
+The semi-recurrent variant (trained at $5 \cdot 10^5$ paths, 30
+epochs) underperforms the simpler one ($1.98$, stable from
+$5 \cdot 10^5$/20 epochs up to the five-seed run at $3 \cdot 10^6$/25
+epochs) by roughly $28\%$ on $p_0^\theta$ ($2.55$ vs $1.98$), and
+converges noticeably slower in epoch count.  Note the attribution in
+the article: the stated $p_0^\theta = 1.94$ belongs to its
+\emph{semi-recurrent} default network (text, p.~1284), with the simpler
+variant described only as ``very similar'' via its figure~4 --- so it is
+our semi-recurrent leg, not the simpler one, that misses the paper's
+number.  We interpret the gap as a small-sample
+optimisation artefact: the semi-recurrent design has $n = 30$ disjoint
+per-step networks plus the additional input dimension $\delta_{k-1}$,
+so the effective parameter count is higher and each per-step block
+sees fewer effective samples; the cascade of batch-norm layers also
+makes the gradient flow harder to navigate from a random
+initialisation.  This conjecture is reinforced by Extension~1
+(Section~\ref{sec:extensions}), where the architecture ranking proves
+training-budget-dependent: shared-weight LSTM/GRU dominate when data
+is scarce, while per-step designs win once each block sees enough
+samples.
+
+The terminal hedging-error histograms are shown in
+\Cref{fig:5_2_hist}; the model-hedge (Heston Fourier delta) curve and
+the deep-hedge curve are visually indistinguishable, replicating the
+qualitative claim of Figure~2 of the article.
+
+\paragraph{The $\alpha = 0.99$ frictionless companion run.}  The
+article also reports, still without transaction costs, a
+``significantly higher risk-adjusted price $p_0^\theta = 3.49$'' at
+$\alpha = 0.99$ (text, p.~1285) --- a value often mis-read as the
+Section-5.3 with-cost target.  Running that exact experiment
+(\texttt{exp\_5\_2\_alpha099\_multiseed.py},
+\input{tables/exp_5_2_alpha099_n_seeds.tex} seeds with independent
+training paths) gives
+$p_0^\theta = \input{tables/exp_5_2_p0_099_nocost_simpler.tex}$ for
+the simpler and
+$\input{tables/exp_5_2_p0_099_nocost_semirec.tex}$ for the
+semi-recurrent architecture, to be compared with the article's
+$3.49$.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_2_pnl_hist_model_vs_deep.png}
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_2_pnl_hist_recurrent_vs_simpler.png}
+  \caption{Section~5.2 reproduction. Left: histogram of the terminal
+    hedging error for the model hedge (Lewis-Fourier Heston delta) and
+    the deep hedge optimised for $0.5$-CVaR (compare Figure~2 of the
+    article).  Right: comparison of the semi-recurrent and the simpler
+    architecture (compare Figure~4 of the article).}
+  \label{fig:5_2_hist}
+\end{figure}
+
+The delta surface at $k = 15$ (\Cref{fig:5_2_delta}) confirms that the
+deep hedge has learned to match the model delta across a meaningful
+range of $(S, V)$: the network surface and the model surface are within
+$O(10^{-2})$ pointwise, with the residual concentrated near
+at-the-money.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/fig_5_2_delta_surface.png}
+  \caption{Section~5.2 reproduction.  Left: spot delta of the deep hedge
+    at $k = 15$; centre: Heston model delta computed via the
+    Lewis-Fourier pricer; right: pointwise difference (compare
+    Figure~3 of the article).}
+  \label{fig:5_2_delta}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/fig_5_2_training_loss.png}
+  \caption{Section~5.2 training-loss curves.  The simpler architecture
+    converges quickly to $\approx 1.98$; the semi-recurrent variant
+    requires 30 epochs to drop below $3$ and plateaus at $2.55$ at our
+    sample size.  This convergence gap is the empirical signature of
+    the optimisation difficulty discussed in the main text.}
+  \label{fig:5_2_train}
+\end{figure}
+
+\subsection{Heston with proportional transaction cost}\label{ssec:5.3}
+
+\paragraph{Setup.}  Same Heston market as Section~\ref{ssec:5.2}, with
+proportional cost $c_k(n) = \eps S^i_k |n^i|$ and $\eps = 0.01$.  We
+compare:
+\begin{enumerate}[label=(\arabic*)]
+\item the \emph{semi-recurrent} versus the \emph{simpler} architecture
+  under the $0.99$-CVaR objective (Figure~5 of the paper);
+\item the $0.5$-CVaR and $0.99$-CVaR risk preferences for the
+  semi-recurrent architecture (Figures~6 and 7 of the paper).
+\end{enumerate}
+
+\paragraph{Note on the article's reference values.}  The article's
+quantitative anchors for this with-cost experiment are the typeset
+table inside its Figure~5 (p.~1286): $p_0^\theta = 5.5137$ for the
+recurrent and $6.7446$ for the simpler network.  The often-quoted
+$p_0^\theta = 3.49$ is the article's $\alpha = 0.99$ price
+\emph{without} transaction costs (text, p.~1285, still within its
+section~5.2) and is therefore \emph{not} the target of this
+experiment; we reproduce that frictionless quantity separately in
+Section~\ref{ssec:5.2}'s $\alpha = 0.99$ companion run.  Note also that
+the article's Figures~6--7 (the $\alpha$-comparison) are frictionless,
+while our $\alpha$-comparison below retains the $\eps = 0.01$ cost;
+the qualitative ordering is unaffected.
+
+\paragraph{Results.}
+The reproduced histograms are gathered in \Cref{fig:5_3}.  The
+$0.99$-CVaR strategy yields heavier left-tail trimming and a
+correspondingly higher indifference price; the $0.5$-CVaR strategy is
+flatter around the mode but accepts larger extreme losses.  Detailed
+summary statistics are stored in
+\texttt{results/tables/exp\_5\_3\_transaction\_costs.json}.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_3_recurrent_vs_simpler_costs.png}
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_3_alpha05_vs_alpha099_at_p0.png}
+  \caption{Section~5.3 reproduction.  Left: recurrent vs simpler under
+    proportional cost and the $0.99$-CVaR objective (Figure~5).  Right:
+    $0.5$- versus $0.99$-CVaR risk-preferences, centred at each
+    strategy's own indifference price $p_0^\theta$ (Figure~6).}
+  \label{fig:5_3}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/fig_5_3_alpha05_vs_alpha099_at_q.png}
+  \caption{Section~5.3 reproduction (companion of Figure~7 in the
+    article).  Same two strategies as the right panel of
+    \Cref{fig:5_3}, this time both centred at the risk-neutral price
+    $q$ instead of each strategy's own $p_0^\theta$: the $0.5$-CVaR
+    strategy has a tighter mode and a heavier left tail, while the
+    $0.99$-CVaR strategy gives up symmetry to suppress extreme losses.}
+  \label{fig:5_3_at_q}
+\end{figure}
+
+\subsection{Asymptotic price convergence under small cost}\label{ssec:5.3b}
+
+\paragraph{Setup.}  Following Section~5.3.1 of the article we verify
+the \citet{WhalleyWilmott1997} prediction $p_\eps - p_0 = O(\eps^{2/3})$ at
+$\eps \downarrow 0$.  We train an entropic-utility indifference hedge at
+five geometrically-spaced cost levels in both a Black--Scholes
+($d = 1$, $\sigma = 0.2$) and a Heston ($d = 2$, parameters of
+Section~5.2) market.
+
+\paragraph{Note on the $\eps$ grid.}  The article writes
+``$\eps_i = 2^{-i+5}, i = 1, \ldots, 5$'' on p.~1288 which literally
+gives $\eps \in \{16, 8, 4, 2, 1\}$; this is inconsistent with
+Figures~10--11 whose $\log \eps$-axis ranges over $[-7, -4.3]$, i.e.\
+$\eps \in [10^{-3}, 10^{-2}]$.  The intended grid is
+$\eps_i = 2^{-(i+5)} = \{2^{-6}, \ldots, 2^{-10}\}$.  We use this
+corrected sequence; the physical observable is the exponent ($\approx 2/3$).
+
+\paragraph{Note on the article's reported rates.}  Only the Heston
+panel of the article carries a \emph{fitted} rate: its figure~11 is a
+least-squares regression with slope $0.71$.  The Black--Scholes panel
+(figure~10) instead draws ``the closest (in squared distance) straight
+line with slope $2/3$'' --- an \emph{imposed} slope, so the article
+reports no fitted BS rate to compare against.  The article also
+measures the BS price differences against the risk-neutral price $q$
+(``thus neglecting the discrete-time friction''), whereas we reference
+both legs to the zero-cost warm-start price $p_0^{\mathrm{warm}}$,
+which isolates the cost-induced premium from the discretisation
+premium (see the deviations table in
+Section~\ref{sec:discussion}).
+
+\paragraph{Results.}
+The Black--Scholes least-squares slope is
+$\input{tables/exp_5_3_slope_bs.tex}\,$ and the Heston slope is
+$\input{tables/exp_5_3_slope_heston.tex}\,$; both sit between the
+Whalley--Wilmott exponent $2/3$ and the naive scaling $1$ of a BS hedge
+that does not exploit a no-trade band, and --- crucially --- both
+match the closed-form Whalley--Wilmott band's slope on the same grid
+($\input{tables/ext_ww_slope.tex}$, Section~\ref{sec:extensions}),
+which tells us the residual gap to $2/3$ is a finite-$\eps$ /
+discrete-rebalancing effect rather than under-training (see the
+discussion).  The regression is delicate at small cost: when the
+warm-start residual $p_0^{\text{warm}} - q$ is comparable to the
+$\eps^{2/3}$ signal at the smallest $\eps$, fine-tuned $p_\eps$ values
+can fall below the warm-start baseline and the log-log fit degenerates.
+Our re-run therefore uses a long $500$-epoch warm-start at
+$N = 1.5 \cdot 10^6$ paths (both Black--Scholes and Heston, at BS-leg
+parity), learning rate $5 \cdot 10^{-4}$, followed by an $80$-epoch
+fine-tune per cost level;
+the article's plot is reproducible only at substantially larger
+compute budgets.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_3_convergence_bs.png}
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_3_convergence_heston.png}
+  \caption{Section~5.3 reproduction. Black-Scholes (left) and Heston
+    (right) numerical verification of the Whalley--Wilmott exponent
+    $p_\eps - p_0 = O(\eps^{2/3})$.  Compare Figures~10 and~11 of the
+    article.}
+  \label{fig:convergence}
+\end{figure}
+
+\subsection{High-dimensional 5-Heston model}\label{ssec:5.4}
+
+\paragraph{Setup.}  Five independent Heston models with the parameters
+of Section~5.2.  Payoff $Z = \sum_{h=1}^5 (S^{2h-1}_T - K)^+$ with $K =
+100$.  No transaction costs; mean-variance objective $\ell(x) = x^2$
+with $p_0 = q = \sum_h \E[(S^h_T - K)^+]$.  Network widths are
+$N_1 = N_2 = 12 n_H$ per article's footnote on p.~1289.
+
+\paragraph{Results.}
+We compare the multi-asset training MSE to five times the single-asset
+training MSE (article's eq.~(36)).  Across ten seeds the realised
+ratio is \input{tables/exp_5_4_ratio_ms.tex} (single-seed run:
+$\input{tables/exp_5_4_ratio.tex}\,$).  Two reference points matter
+here: the idealised bound $\le 1$ holds for \emph{exact} optima, while
+the article's own \emph{realised} losses (1.13 for $n_H = 5$ vs $0.20$
+for $n_H = 1$, p.~1289) give a realised ratio of $1.13$ --- our
+multi-seed value is statistically consistent with the latter.
+Section~\ref{sec:discussion} shows the ratio recovers to $1.07$ once
+the ten-instrument network is given adequate capacity.
+\Cref{fig:5_4_train} reports the training-loss curves for the two
+regimes.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/fig_5_4_training_loss.png}
+  \caption{Section~5.4 training-loss curves on a logarithmic scale.
+    The five-asset network ($n_H = 5$) reaches its plateau slower than
+    the single-asset network ($n_H = 1$) and at a higher absolute MSE
+    --- the same finite-training behaviour visible in the article's own
+    realised losses (ratio $1.13$, p.~1289).}
+  \label{fig:5_4_train}
+\end{figure}
+
+\subsection{S\&P500 with GJR-GARCH Student-$t$ model}\label{ssec:5.5}
+
+\paragraph{Setup.}  We download S\&P500 closes from the same window as
+the article (2013-03-05 to 2018-01-02, $n_{\mathrm{ret}} = 1217$
+observations).  A GJR-GARCH(1,1) Student-$t$ (eq.~(37)) is fitted on
+the training segment via the \texttt{arch} package, and used as a
+generator for $N = 2 \cdot 10^7$ training paths --- the article's full
+scale --- streamed from an HDF5 cache (batch $2048$, learning rate
+$10^{-4}$ as in the article, $40$ epochs, gradient-norm clip $1.0$).
+The objective is mean squared error of the terminal hedging error
+centred at the Black-Scholes price $q$ computed at the
+training-period realised volatility (the article instead uses its
+GARCH-MLE estimate $\sigma_0$).  We use weekly rebalancing for
+$T_{\mathrm{days}} = 30$ and bi-weekly for $T_{\mathrm{days}} = 240$,
+in line with the article's footnote on p.~1289.
+
+\paragraph{Two disclosed deviations from the article's network.}
+First, the article's input is the price alone, $I_k = \log S_k$
+(p.~1289).  We instead supply the simulator's conditional volatility
+as a second feature, $I_k = (\log S_k, \log \sigma^{\mathrm{GARCH}}_k)$:
+without it, the deep hedge is structurally information-starved
+relative to the benchmark --- the daily-recalibrated Black--Scholes
+strategy extracts a conditional volatility from observed prices via
+its realised-volatility filter at every rebalancing date, while a
+$\log S_k$-only network must infer it from a single coordinate.
+Section~\ref{sec:discussion} quantifies the effect (a $14\times$ MSE
+inversion at $T_{\mathrm{days}} = 240$).  Second, we use the
+Markovian ``simpler'' architecture with hidden widths $(40, 40)$
+rather than the article's semi-recurrent $N_1 = N_2 = 20$ network.
+Both deviations, and all others, are collected in the deviations
+table of Section~\ref{sec:discussion}.
+
+\paragraph{Protocol note for $T_{\mathrm{days}} = 30$.}  Our $T = 30$
+panel below compares the two strategies on \emph{simulated} GARCH test
+paths, mirroring our $T = 240$ protocol.  The article's own
+$T_{\mathrm{days}} = 30$ experiment is different: $300$ rolling
+historical windows (12 June 2007 -- 10 April 2012) with the
+$\alpha = 0.75$-CVaR objective, evaluated on \emph{realised} index
+data (mean terminal P\&L: deep $4.3$ vs BS $3.2$).  The two designs
+answer different questions and are reported separately.
+
+\paragraph{Results.}  The terminal P\&L histograms are shown in
+\Cref{fig:5_5}.  At $T_{\mathrm{days}} = 240$ the deep-to-BS MSE
+ratio on the $2 \cdot 10^5$-path test set is $0.74$, with a paired
+percentile-bootstrap $95\%$ interval of
+\input{tables/boot_t240_headline_ratio.tex} ($B = 10^4$ resamples of
+the shared test paths) --- the ordering deep $<$ BS is not a
+test-sampling artefact.  Nor is it a seed artefact: across
+\input{tables/exp_5_5_20M_n_seeds.tex} independent seeds \emph{at the
+full $N = 2 \cdot 10^7$} (fresh training and test paths per seed) the
+ratio is $\input{tables/exp_5_5_20M_ratio_ms.tex}$, deep $<$ BS in
+\input{tables/exp_5_5_20M_beats_count.tex}
+(\Cref{fig:5_5_envelope}).  At $T_{\mathrm{days}} = 30$
+(simulated-path protocol) the corresponding ratio is $1.22$, CI
+\input{tables/boot_t30_headline_ratio.tex}: robustly \emph{above}
+one under our protocol, see the protocol note above.
+
+\IfFileExists{figures/fig_5_5_pnl_hist_T240_ms.png}{%
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/fig_5_5_pnl_hist_T240_ms.png}
+  \caption{Section~5.5, $T_{\mathrm{days}} = 240$ at $N = 2 \cdot 10^7$:
+    per-seed density envelopes (min--max across seeds) of the terminal
+    hedging error for the deep hedge and the daily-recalibrated
+    Black--Scholes benchmark.  The seed-to-seed variation is visibly
+    smaller than the deep-vs-BS separation.}
+  \label{fig:5_5_envelope}
+\end{figure}}{}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_5_pnl_hist_T30.png}
+  \includegraphics[width=0.49\linewidth]{figures/fig_5_5_pnl_hist_T240.png}
+  \caption{Section~5.5 reproduction.  Distribution of the terminal P\&L
+    of the deep hedge (blue) and the daily-recalibrated Black-Scholes
+    benchmark (orange) for $T_{\mathrm{days}} = 30$ (left, $0.75$-CVaR
+    objective) and $T_{\mathrm{days}} = 240$ (right, MSE objective).
+    Compare Figures~12--13 of the article.}
+  \label{fig:5_5}
+\end{figure}
+
+A side-by-side comparison of mean P\&L, MSE and 99\% CVaR for the deep
+hedge and the practitioner BS baseline is collected in
+\texttt{results/tables/exp\_5\_5\_sp500.json}.
+
+\paragraph{The article's historical-window protocol
+  ($T_{\mathrm{days}} = 30$).}  We additionally reproduce the article's
+\emph{actual} $T = 30$ experiment: \input{tables/exp_5_5_hist_n_windows.tex}
+rolling windows (the oldest matching the article's 12 June 2007 --
+10 April 2012 range), each re-fitting the GJR-GARCH model, re-training
+the deep hedge on simulated paths, and evaluating \emph{both} hedges on
+the window's real final 30 index days
+(\texttt{exp\_5\_5\_historical\_windows.py}).  In index points, the
+mean terminal P\&L is
+\input{tables/exp_5_5_hist_deep_pnl.tex} for the deep hedge versus
+\input{tables/exp_5_5_hist_bs_pnl.tex} for the daily-recalibrated
+Black--Scholes hedge; the article reports $4.3$ vs $3.2$
+(p.~1290).  The paired per-window difference is
+\input{tables/exp_5_5_hist_diff.tex} points, bootstrap $95\%$ CI
+\input{tables/exp_5_5_hist_diff_ci.tex}, deep ahead in
+\input{tables/exp_5_5_hist_wins.tex} windows.  Two protocol notes: training is necessarily lighter than
+the base experiment ($2.5 \cdot 10^5$ paths, $20$ epochs per window),
+and the per-step networks use LayerNorm here because the article's
+batch-statistics BatchNorm cannot be deployed on a \emph{single} real
+path --- a practical limitation of the batch-statistics convention
+that only surfaces under real-data evaluation.

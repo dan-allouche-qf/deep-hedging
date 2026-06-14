@@ -1,0 +1,17 @@
+\begin{tabular}{@{}p{0.21\linewidth} p{0.34\linewidth} p{0.38\linewidth}@{}}
+  \toprule
+  Aspect & Article & This reproduction \\
+  \midrule
+  Batch size & 256 (\S5.1, p.~1282) & 1024 (Heston experiments), 2048 (\S5.5) \\
+  Training length & only \S5.4 states one: $2 \cdot 10^5$ iterations & fixed epochs over a fixed path set (Appendix~\ref{app:hyperparams}) \\
+  Cost-aware training schedule & not specified & two-phase: frictionless warm-start, then cost fine-tune \\
+  Gradient clipping & not mentioned & norm clip $0.3$ (\S5.3a), $1.0$ (\S5.5 single-seed run) \\
+  \S5.5 feature set & $I_k = \log S_k$ only (p.~1289) & $I_k = (\log S_k, \log \sigma^{\mathrm{GARCH}}_k)$ (removes the benchmark's information advantage, \S\ref{sec:discussion}) \\
+  \S5.5 network & semi-recurrent, $N_1 = N_2 = 20$ (p.~1289) & ``simpler'' Markovian, hidden $(40, 40)$ \\
+  \S5.5 BS-benchmark volatility & GARCH-MLE estimate $\sigma_0$ (p.~1289) & annualised realised volatility of the training segment \\
+  \S5.5 $T{=}30$ protocol & 300 rolling historical windows, $\alpha = 0.75$ (p.~1289) & simulated-path comparison; the historical protocol is reproduced separately where noted \\
+  Test-set size & $10^6$ (\S5.2); $n_H \cdot 10^5$ (\S5.4) & $1.5$--$5 \cdot 10^5$ per experiment \\
+  \S5.3.1 BS reference price & compared to $q$, ``neglecting the discrete-time friction'' & compared to the zero-cost warm-start price $p_0^{\mathrm{warm}}$ \\
+  \S5.3 $\eps$-grid & printed as $2^{-i+5}$ (typo, p.~1288) & corrected to $2^{-(i+5)}$, $i = 1, \ldots, 5$ \\
+  \bottomrule
+\end{tabular}

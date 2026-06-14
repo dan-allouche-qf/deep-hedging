@@ -1,0 +1,19 @@
+\begin{tabular}{@{}l l r r r l l@{}}
+  \toprule
+  Experiment & Risk & $N_{\mathrm{train}}$ & Epochs & Batch & lr & Notes \\
+  \midrule
+  5.2 simpler & $0.5$-CVaR & $3{\cdot}10^6$ & 25 & 1024 & $5{\cdot}10^{-3}$ & 5 seeds \\
+  5.2 semi-rec. & $0.5$-CVaR & $5{\cdot}10^5$ & 30 & 1024 & $5{\cdot}10^{-3}$ & single seed \\
+  5.2 ($\alpha=0.99$, no cost) & $0.99$-CVaR & $1.5{\cdot}10^6$ & 40 & 1024 & $5{\cdot}10^{-3}$ & 5 seeds \\
+  5.3a warm-start & $0.5$-CVaR & $1.5{\cdot}10^6$ & 100 & 1024 & $5{\cdot}10^{-3}$ & no cost \\
+  5.3a fine-tune & $0.99$-CVaR & $1.5{\cdot}10^6$ & 200 & 1024 & $5{\cdot}10^{-4}$ & $\eps{=}0.01$, clip $0.3$, 5 seeds \\
+  5.3b warm-start (BS / Heston) & entropic $\lambda{=}1$ & $1.5{\cdot}10^6$ / $1.5{\cdot}10^6$ & 500 & 1024 & $5{\cdot}10^{-4}$ & no cost \\
+  5.3b fine-tune & entropic $\lambda{=}1$ & $1.5{\cdot}10^6$ / $1.5{\cdot}10^6$ & 80 & 1024 & $5{\cdot}10^{-4}$ & per $\eps$ level \\
+  5.4 single + 5-Heston & MSE & $8{\cdot}10^5$ & 50 & 1024 & $5{\cdot}10^{-3}$ & widths $d{+}15$ / $12 n_H$, 10 seeds \\
+  5.5 ($T{=}30$) & $0.75$-CVaR & $2{\cdot}10^7$ & 40 & 2048 & $10^{-4}$ & weekly rebal., clip $1.0$ \\
+  5.5 ($T{=}240$) & MSE & $2{\cdot}10^7$ & 40 & 2048 & $10^{-4}$ & bi-weekly rebal., clip $1.0$ \\
+  Ext.~1 (LSTM/GRU) & $0.99$-CVaR & $1{\cdot}10^6$ & 40 & 1024 & $5{\cdot}10^{-3}$ & hidden 32, 5 seeds \\
+  Ext.~2 (HP sweep) & $0.5$-CVaR & $5{\cdot}10^5$ & 40 & 1024 & varied & 20 grid points \\
+  Ext.~3 (Wang) & spectral & $1{\cdot}10^6$ & 40 & 2048 & $5{\cdot}10^{-3}$ & $\lambda{=}1$, 5 seeds \\
+  \bottomrule
+\end{tabular}

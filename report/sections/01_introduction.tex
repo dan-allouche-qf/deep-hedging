@@ -1,0 +1,124 @@
+\subsection{Hedging in incomplete markets}
+
+The pricing and hedging of derivative portfolios sits at the heart of the
+financial-securities industry.  In idealised, frictionless, complete-market
+models, the seminal results of Black, Scholes and Merton --- and their
+multifactor extensions such as \citet{Heston1993Closed}, Dupire (1994) or the
+stochastic-volatility literature --- provide tractable closed-form
+solutions: a derivative is priced by its risk-neutral expectation, and
+hedged by holding the model-implied delta-vega-gamma in the underlyings.
+A whole generation of practitioners has been trained to think of risk
+management as the computation of \emph{greeks} and their offsetting via
+trades in liquid instruments \citep{Crepey2004}.
+
+In practice three classes of frictions break this textbook picture in
+ways that matter for capital allocation and book risk:
+
+\begin{itemize}[label=$\bullet$, leftmargin=*]
+\item \textbf{Transaction costs and liquidity constraints} make continuous
+  rebalancing prohibitively expensive; positions must be re-hedged on a
+  discrete schedule with non-trivial cost terms (proportional, fixed and
+  cross-asset).
+\item \textbf{Capital and risk-limit constraints} mean that a desk's
+  willingness to sell an option is bounded by the desk's overall risk
+  budget, not by the standalone price of the contract.
+\item \textbf{Mis-specification of the dynamics}: any \emph{model-implied}
+  delta is wrong with respect to the data-generating measure, and the
+  greeks computed from the model are unreliable proxies of the actual
+  hedging requirement.
+\end{itemize}
+
+A hedging algorithm that addresses all three issues simultaneously, in a
+generic way that does not depend on the choice of stochastic model, is
+both economically valuable and mathematically subtle.
+
+\subsection{The deep-hedging approach}
+
+\citet{Buehler2019DeepHedging} introduce a framework that meets these
+demands.  Their proposal can be summarised in one sentence:
+\emph{parametrise the trading strategy directly by a deep neural network,
+and train it to minimise a convex risk measure on the terminal hedging
+error}.  The structure is therefore model-agnostic: as long as one can
+generate samples of a market scenario, the algorithm can produce a
+close-to-optimal hedging strategy under any combination of market
+frictions and risk preferences.
+
+Concretely the article shows that
+\begin{enumerate}[label=(\roman*)]
+\item the set of admissible neural strategies is dense among constrained
+  strategies (Theorem~4.1 in the paper);
+\item the optimisation problem for the indifference price reduces, in the
+  case of OCE-type risk measures, to a standard mini-batch stochastic
+  gradient descent (Section~4.3 of the paper);
+\item under proportional cost the algorithm recovers the
+  \citet{WhalleyWilmott1997} asymptotic $O(\eps^{2/3})$ scaling of the indifference
+  price (Section~5.3);
+\item on real S\&P500 returns calibrated to a GJR-GARCH(1,1) Student-$t$
+  model, the deep hedge delivers materially lower realised hedging loss
+  than the daily-recalibrated Black--Scholes benchmark (Section~5.5).
+\end{enumerate}
+
+\subsection{Contributions of this report}
+
+This manuscript reports an \emph{independent reproduction} of
+\citet{Buehler2019DeepHedging}.  Our contribution is twofold.
+
+First, we re-implement the full pipeline in PyTorch from the published
+article only, without consulting the article's reference implementation,
+and run all four numerical experiments of Section~5 of the paper at the
+article's own training scale --- including the headline S\&P500 run at
+$N = 2 \cdot 10^7$ paths.  We report which of the article's quantitative
+claims survive an independent reproduction (see the comparison table in
+Section~\ref{sec:discussion}), once each claim is anchored to what the
+article actually reports; correctly anchored, the reproduction is
+positive almost everywhere, and the single quantity that robustly does
+\emph{not} reproduce --- the architecture ordering under transaction
+costs (Section~5.3a) --- is traced not to training-set size but to a
+training detail the article's methods section does not specify, with
+four independent diagnostics ruling out the obvious causes.  Every
+experiment is repeated under multiple training seeds to quantify
+run-to-run variability: single-seed agreement with the article (or
+single-seed disagreement) should not be over-interpreted as a
+reproducibility statement, and our multi-seed bands make the underlying
+variance explicit.
+
+Second, beyond reproduction, we contribute four controlled extensions:
+\begin{itemize}[label=$\bullet$, leftmargin=*]
+\item a head-to-head comparison of recurrent (LSTM, GRU) and
+  causal-attention (Transformer) architectures against the article's
+  semi-recurrent feed-forward design, swept across training budgets ---
+  the architecture ranking turns out to depend on the budget;
+\item a sensitivity sweep over training hyperparameters (learning
+  rate, batch size, network width);
+\item a generalisation of the risk-measure vocabulary to
+  Wang-transform distortion risk measures, with the indifference price
+  $p_0^\theta$ benchmarked against the OCE forms used in the article;
+\item as the flagship, the no-transaction-band network of
+  \citet{Imaki2022NTB} carried to the multi-instrument ($d > 1$) case
+  its authors leave open, together with a closed-form Whalley--Wilmott
+  band benchmark for the cost-asymptotics experiment.
+\end{itemize}
+
+Two implementation details are worth flagging as
+reproduction-blocking issues that the original paper does not address
+in detail:
+
+\begin{itemize}[label=$\bullet$, leftmargin=*]
+\item Section~\ref{sec:heston-sim} details the exact CIR sampler we
+  use, built on the Poisson-mixture representation of the non-central
+  $\chi^2$.  This is required, not optional, on the article's
+  parameters: the Feller condition is heavily violated
+  ($2\alpha b = 0.08 \ll \sigma^2 = 4$) and naive Euler discretisation
+  under-estimates $\mathrm{Var}(V_T)$ by more than $10\%$.
+\item Section~\ref{sec:algorithm} discusses the joint optimisation of
+  the OCE auxiliary level $w$ and the network weights $\theta$:
+  plugging in the empirical $\alpha$-quantile at each step (a natural
+  alternative) diverges; the article's prescription of $w$ as a
+  trainable parameter does not.
+\end{itemize}
+
+All code, the SHA256-pinned input data, and the exact command lines
+that produce every figure and table in this report are released with
+the manuscript.  We do \emph{not} make any quantitative claim about
+behaviour that we have not measured: every number in the body of this
+report is grounded in a file under \texttt{results/}.

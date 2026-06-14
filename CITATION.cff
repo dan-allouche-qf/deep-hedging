@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use this reproduction, please cite both the original article and this work."
+title: "Deep Hedging — An Independent PyTorch Reproduction of Buehler et al. (2019)"
+abstract: >-
+  A from-scratch PyTorch reproduction of the deep-hedging framework of Buehler,
+  Gonon, Teichmann & Wood (2019): neural networks trained to approximate optimal
+  hedging strategies in incomplete markets with frictions, by minimising a convex
+  risk measure on the terminal hedging error. Reproduces the four numerical
+  experiments of Section 5 and adds three extensions.
+type: software
+authors:
+  - family-names: Allouche
+    given-names: Dan
+version: 0.1.0
+date-released: "2026-06-05"
+license: MIT
+# TODO: set this once the repository is published on GitHub.
+repository-code: "https://github.com/<your-username>/deep-hedging"
+keywords:
+  - deep hedging
+  - quantitative finance
+  - reinforcement learning
+  - risk measures
+  - PyTorch
+references:
+  - type: article
+    title: "Deep hedging"
+    authors:
+      - family-names: Buehler
+        given-names: Hans
+      - family-names: Gonon
+        given-names: Lukas
+      - family-names: Teichmann
+        given-names: Josef
+      - family-names: Wood
+        given-names: Ben
+    journal: "Quantitative Finance"
+    volume: 19
+    issue: 8
+    start: 1271
+    end: 1291
+    year: 2019
+    doi: "10.1080/14697688.2019.1571683"

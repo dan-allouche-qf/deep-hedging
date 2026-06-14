@@ -1,0 +1,88 @@
+% Written AFTER experiments, with concrete numbers.
+
+\subsection{Summary}
+
+We have presented an independent, multi-seed-validated reproduction of
+\citet{Buehler2019DeepHedging}.  The PyTorch implementation faithfully
+follows the article's design choices --- per-time-step feed-forward
+networks with batch normalisation and ReLU activations, the
+Rockafellar--Uryasev parametrisation of CVaR, Adam optimisation with
+mini-batches --- and runs end-to-end from a single \texttt{make experiments}
+invocation in approximately 11 hours of CPU time on a 2024-vintage
+Apple-Silicon laptop (the full multi-seed and post-audit configuration
+takes $\sim 2$--$3$ days).
+
+\input{sections/_conclusion_body.tex}
+
+Anchored to what the published article actually reports
+(Table~\ref{tab:comparison}), the reproduction is positive across the
+board: the Heston risk-neutral price and $0.5$-CVaR indifference
+price, the with-cost $0.99$-CVaR prices to the correct magnitude (our
+simpler network in fact trains \emph{below} the article's Figure-5
+value), the Section-5.4 decoupling behaviour (our realised ratio is
+statistically consistent with the article's own realised $1.13$, and
+recovers the theoretical bound under adequate capacity), the
+Whalley--Wilmott small-cost regime, and --- at the article's full
+$N = 2 \cdot 10^7$ --- the headline S\&P500 result that the deep hedge
+beats the daily-recalibrated Black--Scholes benchmark at
+$T_{\mathrm{days}} = 240$ ($26\%$ lower MSE vs the article's
+``around 20\%'', confirmed $5/5$ across seeds at $N = 5 \cdot 10^6$).
+The one robust disagreement is the architecture \emph{ordering} under
+transaction costs, for which we supply a battery of negative
+diagnostics (weight-sharing, scale, schedules) and a documented
+deviations table (Table~\ref{tab:deviations}).  These findings are
+exactly the kind of granular, honest reproducibility report that work
+in the spirit of ReScience C is intended to produce.
+
+\subsection{Outlook}
+
+The deep-hedging methodology is one of the cleanest examples of modern
+machine learning being applied to a problem that has resisted decades of
+analytical effort.  Beyond the immediate task of pricing options under
+frictions, the same framework can in principle be applied to (i)
+liquidity-aware market-making, (ii) dynamic hedging of multi-asset
+exotic options, and (iii) capital-cost-aware portfolio construction.
+The two ingredients that make the approach work --- representing a
+strategy as a parametrised function and minimising a convex risk
+measure --- are completely general.
+
+Our extensions hint at promising directions: the Wang-transform family
+of risk measures offers a smoother trade-off between mean-loss and
+tail-loss minimisation than the discrete CVaR levels; the
+architecture comparison shows that weight sharing across time
+(LSTM/GRU) is a \emph{sample-efficiency} device --- it rescues
+training entirely in the data-scarce regime, while the article's
+per-step design overtakes it once each time-step block sees enough
+samples; and the hyperparameter sensitivity is unforgiving above
+$\eta = 10^{-2}$ but otherwise reasonably flat, which makes the method
+practical for real-world deployment without extensive tuning.
+
+\subsection{Reproducibility}
+
+All numerical results are reproducible from the supplied PyTorch code.
+The full pipeline is captured by the scripts under
+\texttt{experiments/}; running them in order via
+\verb|make all-paper| regenerates every figure and table in this
+report.  The Heston exact-sampling simulator and the Lewis-Fourier
+pricer are unit-tested against analytical formulas; the risk-measure
+modules are unit-tested against the empirical representations of CVaR
+and the cash-invariance of the entropic risk measure.  The full test
+suite passes in well under a minute; see \texttt{tests/}.  A detailed reproduction guide is provided in
+\texttt{REPRODUCE.md}, including the SHA256 hash of the S\&P500 input
+data, the per-experiment wall-clock and memory budget, and a single-command
+recipe for regenerating the manuscript end to end.
+
+\subsection*{Acknowledgments}
+
+The author thanks the open-source community behind the Python
+scientific stack, in particular the PyTorch, NumPy, SciPy, h5py and
+\texttt{arch} contributors, without whose work this reproduction would
+not have been possible in a reasonable time budget.  The S\&P500 data
+is sourced from Yahoo Finance via the \texttt{yfinance} package and is
+publicly redistributable.
+
+\subsection*{Data and code availability}
+
+The source code, the cached input data, the SHA256 hash of the input
+data, and a single-command reproduction recipe are available at
+\textit{[repository URL --- to be filled in upon publication]}.

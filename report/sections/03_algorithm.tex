@@ -1,0 +1,134 @@
+\subsection{Network architecture}
+
+We follow the article's parametrisation (Section~5.1 of
+\citealp{Buehler2019DeepHedging}).  Per trading date $k = 0, \ldots, n-1$
+the strategy at time $t_k$ is the output of an independent feed-forward
+network $F^{\theta_k}$ with disjoint parameters $\theta_k$; the full
+strategy is therefore $\delta^\theta_k = F^{\theta_k}(I_k, \delta_{k-1})$
+where $\delta_{-1} = 0$.
+
+Each $F^{\theta_k}$ has $L = 3$ affine layers (two hidden and one
+output), with widths
+\[
+N_0 = r + d, \qquad N_1 = N_2 = d + 15, \qquad N_3 = d,
+\]
+ReLU activations $\sigma(x) = \max(x, 0)$ and \emph{batch
+normalisation} \citep{IoffeSzegedy2015BatchNorm} applied right before
+each activation.  In the high-dimensional 5-Heston experiment we follow
+the paper and set $N_1 = N_2 = 12\, n_H$ (so $60$ for $n_H = 5$); in the
+S\&P500 experiment we use $N_1 = N_2 = 20$ as specified in the article's
+footnote on p.~1289.
+
+We provide two variants and a true recurrent counterpart:
+\begin{itemize}[leftmargin=*]
+\item \textbf{Simpler:} $\delta^\theta_k = F^{\theta_k}(I_k)$ (article's
+  baseline of Figure~3).
+\item \textbf{Semi-recurrent:} $\delta^\theta_k = F^{\theta_k}(I_k,
+  \delta^\theta_{k-1})$ (article's preferred choice with transaction
+  costs).
+\item \textbf{Recurrent (LSTM/GRU):} a single recurrent cell with shared
+  parameters across time and a linear read-out head producing
+  $\delta_k$.  This is part of our extensions
+  (Section~\ref{sec:extensions}).
+\end{itemize}
+
+\subsection{The OCE optimisation problem}
+
+For OCE-type risk measures the optimisation problem~\eqref{eq:pi}
+parametrised by neural networks becomes (eq.~(14) of the paper)
+\begin{equation}\label{eq:Jtheta}
+J(\theta, w) = w + \E\!\Bigl[ \ell\bigl( -X^\theta - w \bigr) \Bigr],
+\qquad X^\theta := -Z + p_0 + (\delta^\theta \cdot S)_T - C_T(\delta^\theta),
+\end{equation}
+which factorises as a sum over samples,
+\(
+\nabla_{(\theta, w)} J = \sum_{m} \nabla_{(\theta, w)}
+\ell\bigl(-X^\theta(\omega_m) - w\bigr) / N.
+\)
+This is the structural property (ML1) of the paper that makes Adam
+applicable.  Each mini-batch evaluates~\eqref{eq:Jtheta} on a sample
+$\omega_1, \ldots, \omega_{N_{\mathrm{batch}}}$ drawn uniformly without
+replacement from the simulated paths.
+
+\paragraph{The CVaR special case.}  For
+$\ell(x) = (1-\alpha)^{-1} \max(x, 0)$ the OCE form
+\eqref{eq:Jtheta} reduces to
+$
+w + (1-\alpha)^{-1} \E[(-X^\theta - w)^+],
+$
+i.e.\ exactly the Rockafellar--Uryasev formula.  Our implementation in
+\texttt{src/deep\_hedging/risk\_measures/cvar.py} stores $w$ as an
+\texttt{nn.Parameter} and inserts it into the Adam optimiser alongside
+the network weights.
+
+\paragraph{The entropic special case.}  For the entropic risk
+$\rho_\lambda^{\mathrm{ent}}$ (\eqref{eq:entropic}) the auxiliary $w$
+admits a closed-form optimum and can be removed from the optimisation
+problem (article's Section~4.4).  Our implementation evaluates
+$\rho_\lambda^{\mathrm{ent}}$ directly with a stable
+\texttt{logsumexp}.
+
+\paragraph{General convex risk measures.}  Section~4.5 of the article
+treats the case of a general convex risk measure $\rho$ via the dual
+representation
+\(
+\rho(X) = \sup_{\Q \in \mathcal{P}} \E_\Q[-X] - \alpha(\Q).
+\)
+The associated saddle-point problem involves a second neural network for
+the Radon--Nikodym derivative $d\Q/d\P$ together with a Lagrange
+multiplier $\lambda_0$ enforcing the unit-mean constraint
+(article's eq.~(27)).  We provide stubs for this extension in
+\texttt{training/trainer.py} but the experiments in the body of this
+report all fall in the OCE / minimised-loss family.
+
+\subsection{Training algorithm}
+
+\noindent\textbf{Algorithm} (mini-batch SGD for the deep-hedging objective in OCE form).
+\begin{enumerate}[leftmargin=*, label=\textsf{\arabic*.}]
+\item \textbf{Input}: simulated paths $(\omega_m)_{m=1}^{N}$, payoff
+samples $\{Z(\omega_m)\}$, feature samples $\{I_k(\omega_m)\}$, prices
+$\{S_k(\omega_m)\}$.
+\item \textbf{Init}: weights $\theta^{(0)}$ via Kaiming-uniform; OCE
+parameter $w^{(0)} = 0$.
+\item For each epoch $j = 0, 1, \ldots, n_{\mathrm{epochs}} - 1$:
+  \begin{enumerate}[leftmargin=*, label=(\alph*)]
+  \item Permute path indices and split into $\lceil N / N_{\mathrm{batch}} \rceil$ mini-batches.
+  \item For each mini-batch $B_j$:
+    \begin{enumerate}[label=(\roman*)]
+    \item compute $\delta^{\theta}_k(\omega_m) := F^{\theta_k}\bigl(I_k(\omega_m), \delta_{k-1}^\theta(\omega_m)\bigr)$ for $k = 0, \ldots, n-1$ and $\omega_m \in B_j$;
+    \item compute $X^\theta(\omega_m) := -Z(\omega_m) + p_0 + \sum_k \delta^\theta_k(\omega_m) \cdot \bigl(S_{k+1}(\omega_m) - S_k(\omega_m)\bigr) - C_T(\delta^\theta)(\omega_m)$;
+    \item form $\hat J := w + |B_j|^{-1} \sum_{m \in B_j} \ell\bigl(-X^\theta(\omega_m) - w\bigr)$;
+    \item update $(\theta^{(j+1)}, w^{(j+1)}) := \mathrm{Adam}\bigl((\theta^{(j)}, w^{(j)}); \nabla_{(\theta, w)} \hat J\bigr)$.
+    \end{enumerate}
+  \end{enumerate}
+\item \textbf{Output}: $\theta^{(j_{\max})}$ and the optimised
+$w^{(j_{\max})}$, which equals the converged $\AVaR$-level for the CVaR
+case.
+\end{enumerate}
+
+\paragraph{Initialisation, batching and learning rate.}
+We use Kaiming-uniform initialisation, Adam \citep{KingmaBa2015Adam} with default
+$\beta = (0.9, 0.999)$, and learning rate $5 \cdot 10^{-3}$ for the
+Heston experiments and $10^{-4}$ for S\&P500 as in the paper.  Mini-batch
+size is $1024$ in the Heston experiments and $2048$ in the S\&P500
+experiment (the paper uses $256$; we use a larger batch on the
+Apple-Silicon CPU to amortise Python-side overhead of the time-loop
+across $n = 30$ steps).  Where the cost experiments require it we add
+a two-phase warm-start/fine-tune schedule and gradient clipping;
+neither appears in the article, and both are listed --- with every
+other departure --- in the deviations table of
+Section~\ref{sec:discussion} (Table~\ref{tab:deviations}).
+
+\paragraph{Validation and evaluation.}  All experiments train on a fixed
+set of paths, then evaluate the close-to-optimal $\theta$ on an
+independent set of out-of-sample paths.  The reported indifference price
+$p_0^\theta$ is the value of the trained objective $J(\theta, w)$ on the
+test set with $p_0 = 0$; the realised hedging error is shifted by
+$p_0^\theta$ (or by $q$, the risk-neutral price, depending on the
+figure) for visualisation purposes.
+
+\paragraph{Reproducibility.}  We set all random seeds explicitly,
+checkpoint trained model weights to \texttt{results/models}, and store
+all summary statistics as JSON tables under \texttt{results/tables}.
+The figures of this report are regenerated by running the scripts in
+\texttt{experiments/}.

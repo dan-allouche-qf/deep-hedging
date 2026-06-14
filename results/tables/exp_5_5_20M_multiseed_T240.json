@@ -1,0 +1,52 @@
+{
+  "section": "5.5 multi-seed (T=240, N=2e7)",
+  "n_train": 20000000,
+  "epochs": 40,
+  "batch": 2048,
+  "lr": 0.0001,
+  "rebal_every": 10,
+  "risk": "MSE",
+  "seeds": [
+    915,
+    916,
+    917
+  ],
+  "paths_policy": "independent train (seed=s) and test (seed=s+11) per seed",
+  "runs": [
+    {
+      "seed": 915,
+      "deep_mse": 0.00036745579564012587,
+      "bs_mse": 0.0005209591762276342,
+      "deep_beats_bs": true,
+      "deep_mean_pnl": -0.0026466615963727236,
+      "bs_mean_pnl": 0.001023252234238515,
+      "q_bs": 0.05012733095561722,
+      "sigma_bs": 0.12883835187686785
+    },
+    {
+      "seed": 916,
+      "deep_mse": 0.00036225226358510554,
+      "bs_mse": 0.0005154370202723317,
+      "deep_beats_bs": true,
+      "deep_mean_pnl": -0.0032447429839521646,
+      "bs_mean_pnl": 0.001047625734077213,
+      "q_bs": 0.05012733095561722,
+      "sigma_bs": 0.12883835187686785
+    },
+    {
+      "seed": 917,
+      "deep_mse": 0.00037313721259124577,
+      "bs_mse": 0.0005256479987560305,
+      "deep_beats_bs": true,
+      "deep_mean_pnl": -0.0034055658616125584,
+      "bs_mean_pnl": 0.001003413601690986,
+      "q_bs": 0.05012733095561722,
+      "sigma_bs": 0.12883835187686785
+    }
+  ],
+  "deep_mse_mean": 0.0003676150906054924,
+  "deep_mse_std": 5.444222614943445e-06,
+  "bs_mse_mean": 0.0005206813984186654,
+  "bs_mse_std": 5.111153566662517e-06,
+  "deep_beats_bs_count": 3
+}

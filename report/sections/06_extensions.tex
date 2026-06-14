@@ -1,0 +1,272 @@
+We extend the article's analysis along four axes: architecture as a
+function of training budget (Extension~1), hyperparameter sensitivity
+(Extension~2), the risk-measure family (Extension~3), and --- the
+flagship --- the no-transaction-band architecture of
+\citet{Imaki2022NTB} on the multi-instrument case its authors leave
+open, run head-to-head against the article's protocol on the
+Section-5.3a test bed (Extension~4), together with a closed-form
+Whalley--Wilmott benchmark for Section~\ref{ssec:5.3b}.  Each
+extension is built on the same library as
+Section~\ref{sec:experiments}.
+
+\subsection{LSTM/GRU vs.\ semi-recurrent feed-forward}
+
+\paragraph{Motivation.}
+The article's ``semi-recurrent'' architecture has independent parameters
+$\theta_k$ at every time-step $k$, with the previous holding fed in as
+an input.  A true recurrent neural network (LSTM, GRU) shares parameters
+across time and propagates a learned hidden state.  This is the natural
+deep-learning analogue but is conspicuously absent from the original
+article.  Do shared-parameter recurrent architectures improve hedging
+performance, especially in the presence of transaction costs where the
+optimal strategy is path-dependent?
+
+\paragraph{Setup.}  Same as Section~\ref{ssec:5.3} (Heston with
+$\eps = 0.01$ proportional cost, $0.99$-CVaR).  We compare the
+semi-recurrent FFN (the article's design) with an LSTM-cell and a
+GRU-cell architecture each with hidden size $32$ and a linear read-out
+head producing $\delta_k \in \R^2$, at two training budgets: a
+data-scarce regime ($N = 10^5$ paths, $20$ epochs) and the canonical
+full-scale regime ($N = \input{tables/ext_1_n_train.tex}$ paths,
+\input{tables/ext_1_epochs.tex} epochs,
+\input{tables/ext_1_n_seeds.tex} seeds).
+
+\paragraph{Results: the ranking depends on the training budget.}
+See \texttt{results/tables/ext\_1\_multiseed.json} and \Cref{fig:ext1}.
+At the full-scale budget the multi-seed indifference prices are:
+semi-recurrent $p_0^\theta = \input{tables/ext_1_p0_semirec.tex}$,
+LSTM $p_0^\theta = \input{tables/ext_1_p0_lstm.tex}$,
+GRU $p_0^\theta = \input{tables/ext_1_p0_gru.tex}$\,---\,the article's
+per-step design wins by $\approx 13\%$, and all three architectures
+are stable across seeds.  In the data-scarce regime the ordering
+\emph{reverses}: the semi-recurrent FFN's $30$ disjoint per-step
+networks fail to converge reliably (its $p_0^\theta$ collapses by an
+order of magnitude and swings by a factor of two from seed to seed),
+while the LSTM/GRU---whose parameters are shared across the time
+axis---train reliably and agree across seeds to two decimal places
+(budget sweep in \texttt{results/tables/ext\_1\_budget\_sweep.json}).
+
+The practical conclusion is sharper than either run alone: parameter
+sharing is a \emph{sample-efficiency} device, not a uniformly better
+inductive bias.  When data is scarce, sharing wins; once each per-step
+block sees enough effective samples, the article's per-step capacity
+pays for itself.  This vindicates the article's architectural choice
+at its own (large) training scale while explaining why smaller-scale
+re-implementations---including our first attempt---can wrongly
+conclude that the design is broken.
+
+\paragraph{A fourth architecture: causal attention.}  As a modern
+reference point we add a Transformer encoder
+\citep{Vaswani2017Attention} with a causal attention mask (so that
+$\delta_k$ depends only on $I_0, \ldots, I_k$ --- the strategy must
+remain adapted), shared weights across time, and no previous-holding
+input.  At the data-scarce budget ($N = \input{tables/ext_1_small_n.tex}$)
+its price is $\input{tables/ext_1_small_p0_transformer.tex}$, and at
+$N = \input{tables/ext_1_n_train.tex}$ it reaches
+$\input{tables/ext_1_large_p0_transformer.tex}$.  The full
+budget-by-budget comparison and its (data-generated) verdict are in
+Section~\ref{sec:discussion}; \Cref{fig:ext1_sweep} shows the sweep.
+\IfFileExists{figures/fig_ext_1_budget_sweep.png}{%
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/fig_ext_1_budget_sweep.png}
+  \caption{Extension~1.  Indifference price $p_0^\theta$ (log scale)
+    versus training budget for the four architectures (5 seeds each;
+    error bars are $\pm 1$ std).  The ranking crosses between
+    $N = 10^5$ and $N = 10^6$.}
+  \label{fig:ext1_sweep}
+\end{figure}}{}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/fig_ext_1_lstm_vs_feedforward.png}
+  \caption{Extension~1.  Terminal hedging-error distributions for the
+    semi-recurrent feed-forward strategy of the article and a true
+    LSTM-cell strategy with shared weights across time-steps.}
+  \label{fig:ext1}
+\end{figure}
+
+\subsection{Hyperparameter sensitivity}
+
+\paragraph{Setup.}  We grid-search over learning rate
+$\eta \in \{10^{-4}, 5 \cdot 10^{-4}, 10^{-3}, 5 \cdot 10^{-3}, 10^{-2}\}$
+and hidden width $H \in \{7, 17, 32, 64\}$ (i.e.\ $d + 5$, $d + 15$,
+$d + 30$, $d + 62$ for $d = 2$).  All other parameters are as in
+Section~\ref{ssec:5.2}; each of the $20$ grid points is trained on
+$N = 5 \cdot 10^5$ paths for $40$ epochs.
+
+\paragraph{Results.}  See \Cref{fig:ext2}.  The article's choice
+$\eta = 5 \cdot 10^{-3}$, $H = d + 15$ sits in a wide low-$p_0^\theta$
+plateau; the surface degrades sharply both above $\eta \ge 10^{-2}$
+(loss diverges) and below $\eta \le 10^{-4}$ (under-trained).  Width
+matters less: doubling $H$ buys at most a few basis points of
+$p_0^\theta$.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/fig_ext_2_hyperparams.png}
+  \caption{Extension~2.  Out-of-sample indifference price $p_0^\theta$
+    as a function of learning rate and hidden width, all other
+    parameters fixed to Section~5.2.}
+  \label{fig:ext2}
+\end{figure}
+
+\subsection{Wang-transform distortion risk measures}
+
+\paragraph{Motivation.}  The article uses CVaR and the entropic risk
+measure exclusively.  The Wang transform~\citep{Wang2000ClassDistortion}
+is a one-parameter family of concave distortions widely used in
+actuarial pricing.  For an asset position $X$ (positive = good) with
+empirical CDF $F_X$, set
+\[
+\eta_\lambda(u) = \Phi\bigl(\Phi^{-1}(u) + \lambda\bigr), \qquad \lambda > 0.
+\]
+The associated spectral risk measure
+\(
+\rho_\lambda(X) = -\int_0^1 \eta_\lambda'(u)\, F_X^{-1}(u)\, du
+\)
+is convex, monotone, cash-invariant, and weights losses smoothly across
+the entire distribution (unlike CVaR, which is a step function in the
+spectrum).
+
+\paragraph{Setup.}  Same as Section~\ref{ssec:5.2} (Heston no-cost) for
+five different risk measures: $0.5$-CVaR, $0.99$-CVaR, and Wang
+transforms with $\lambda \in \{0.5, 1.0, 1.5\}$, each trained on
+$N = 10^6$ paths for $40$ epochs; the $\lambda = 1.0$ configuration is
+additionally re-run over five seeds.
+
+\paragraph{Results.}  See \texttt{results/tables/ext\_3\_spectral.json}
+and \Cref{fig:ext3}.  The Wang strategies interpolate between the
+$0.5$-CVaR (smooth aversion to mean losses) and the $0.99$-CVaR (sharp
+aversion to extreme losses), with $\lambda = 1.0$ yielding a hedging
+P\&L distribution close to the $0.95$-CVaR one.  Practically, the Wang
+family offers a tunable knob between mean-loss minimisation and
+extreme-loss minimisation that does not require choosing a single VaR
+level.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figures/fig_ext_3_spectral_risk.png}
+  \caption{Extension~3.  Hedging-error distributions for five risk
+    measures applied to the Section-\ref{ssec:5.2} setup, each centred
+    at its own optimal $p_0^\theta$.}
+  \label{fig:ext3}
+\end{figure}
+
+\subsection{No-transaction-band network on the multi-instrument
+  cost problem}\label{ssec:ext4}
+
+\paragraph{Motivation.}  Our Section-5.3a diagnostics
+(Section~\ref{sec:discussion}) rule out weight-sharing, training scale
+and fine-tuning schedules as explanations for the residual
+discrepancies under transaction costs, leaving one hypothesis class
+untested: \emph{action dependence}.  In the article's architectures
+the holding $\delta_k$ feeds into $\delta_{k+1}$, so under costs the
+gradient of the objective with respect to any early-step parameter
+flows through the whole chain of holdings --- precisely the mechanism
+\citet{Imaki2022NTB} identify as the cause of slow training in
+cost-aware deep hedging.  Their remedy makes the no-trade region
+explicit: the network outputs band edges from the current features
+\emph{only},
+\[
+  (b^l_k, b^u_k) = F^{\theta_k}(I_k), \qquad
+  \delta_k = \mathrm{clamp}\bigl(\delta_{k-1},\ b^l_k,\ b^u_k\bigr),
+\]
+so no holding ever enters a network input.  They prove the optimal
+strategy has this form for twice-differentiable utilities
+(building on \citet{DavisNorman1990, DavisPanasZariphopoulou1993};
+the asymptotic band is Whalley--Wilmott's), demonstrate
+order-of-magnitude faster training at $d = 1$ under Black--Scholes,
+and list the multi-instrument case as an open problem.  Section-5.3a
+\emph{is} that open case: $d = 2$ (spot + variance swap), Heston
+dynamics, $0.99$-CVaR, $\eps = 1\%$.
+
+\paragraph{Setup.}  We generalise the band to $d$ instruments
+(per-step networks output a free band centre and two soft-positive
+half-widths per instrument; training uses a leaky clamp so gradients
+reach the edges, evaluation the exact hard clamp; inverted bands
+collapse to their midpoint).  The comparison against the article-style
+baseline (simpler network, frictionless warm-start then cost
+fine-tune, Section~\ref{ssec:5.3}) is budget-matched: the NTB trains
+cold, single-phase, for exactly as many epochs
+(\input{tables/ext_ntb_epochs.tex}) as the baseline's two phases
+combined, on the same $N = \input{tables/ext_ntb_n_train.tex}$ paths,
+with both arms recording an out-of-sample validation trajectory every
+epoch.  The reading of the outcome is \emph{asymmetric}, and one caveat
+governs it: since any feasible strategy's trained objective upper-bounds
+the true indifference price, a \emph{lower} NTB price would be direct
+evidence that the baseline's residual is action-dependence difficulty.
+A higher NTB price, however, is \emph{not} a clean refutation of that
+hypothesis: because $0.99$-CVaR is not twice differentiable, the
+band-optimality proposition of \citet{Imaki2022NTB} (their Prop.~4.1)
+does not cover this objective, so the band class is a genuine
+\emph{restriction} of the strategy space and an underperforming NTB
+could reflect that restriction rather than the irrelevance of action
+dependence.  The experiment can therefore confirm action-dependence as
+the bottleneck, but cannot cleanly exonerate it.
+
+\paragraph{Results.}  Across \input{tables/ext_ntb_n_seeds.tex} seeds,
+the cold-started NTB reaches
+$p_0^\theta = \input{tables/ext_ntb_p0.tex}$ against the warm-started
+baseline's $\input{tables/ext_ntb_baseline_p0.tex}$
+(relative gap \input{tables/ext_ntb_gap_pct.tex}); mean spot notional
+traded per path: NTB \input{tables/ext_ntb_turnover_ntb.tex} vs
+baseline \input{tables/ext_ntb_turnover_baseline.tex}.  The
+quantitative discussion --- including what this implies for the
+Section-5.3a ordering puzzle --- is generated from the result
+artefacts in Section~\ref{sec:discussion}.
+\IfFileExists{figures/fig_ext_ntb_convergence.png}{%
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/fig_ext_ntb_convergence.png}
+  \caption{Extension~4.  Out-of-sample validation risk per epoch:
+    cold-started NTB vs the article-protocol baseline (warm-start
+    phase under its own objective shown separately), 5 seeds each.}
+  \label{fig:ext4_conv}
+\end{figure}}{}
+\IfFileExists{figures/fig_ext_ntb_bands.png}{%
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/fig_ext_ntb_bands.png}
+  \caption{Extension~4.  Learned no-trade bands $[b^l, b^u]$ at
+    $k = 15$ versus log-moneyness, one panel per instrument (spot,
+    variance swap) --- to our knowledge the first visualisation of a
+    learned multi-instrument no-trade region.}
+  \label{fig:ext4_bands}
+\end{figure}}{}
+\IfFileExists{figures/fig_ext_ntb_turnover.png}{%
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/fig_ext_ntb_turnover.png}
+  \caption{Extension~4.  Mean notional traded per trading date for the
+    NTB and the article-protocol baseline (log scale): the explicit
+    no-trade band concentrates trading and suppresses churn, the
+    mechanism behind its lower turnover.}
+  \label{fig:ext4_turnover}
+\end{figure}}{}
+
+\paragraph{Closed-form Whalley--Wilmott benchmark for
+  Section~\ref{ssec:5.3b}.}  The same band logic yields a
+training-free benchmark for the cost-asymptotics experiment: the
+Whalley--Wilmott band hedge (Black--Scholes delta $\pm$
+$(3 \eps S \Gamma^2 / 2\lambda)^{1/3}$, \citealp{WhalleyWilmott1997})
+evaluated on the article's exact $\eps$ grid and daily rebalancing.
+Its fitted exponent is $\input{tables/ext_ww_slope.tex}$ against
+$p_0$ (and $\input{tables/ext_ww_slope_q.tex}$ against $q$, the
+article's BS reference convention) --- \emph{not} $2/3$.  The
+asymptotic rate is a continuous-time, $\eps \to 0$ statement; on the
+article's finite grid with 30 trading dates, even the closed-form
+asymptotically-optimal strategy sits in the same pre-asymptotic
+regime as our trained networks
+(deep hedge: $\input{tables/exp_5_3_slope_bs.tex}$).  This
+re-classifies the Section-5.3b slope discrepancy from ``training
+limitation'' to ``property of the regime''.
+\IfFileExists{figures/fig_ext_ww_convergence.png}{%
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/fig_ext_ww_convergence.png}
+  \caption{Section-5.3b (BS) cost asymptotics: the closed-form
+    Whalley--Wilmott band (green), the trained deep hedge (red), and
+    the $2/3$ reference slope (grey), on the article's $\eps$ grid.}
+  \label{fig:ext_ww}
+\end{figure}}{}

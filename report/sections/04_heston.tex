@@ -1,0 +1,110 @@
+\subsection{The Heston model and the Feller condition}
+
+The article's main set of experiments takes place under the
+risk-neutral Heston dynamics (eq.~(29) of \citealp{Buehler2019DeepHedging}):
+\begin{align}
+dS_t^1 &= \sqrt{V_t}\, S_t^1\, dB_t, & S_0^1 &= s_0,\\
+dV_t &= \alpha (b - V_t)\, dt + \sigma\, \sqrt{V_t}\, dW_t, & V_0 &= v_0,\\
+\langle dB, dW \rangle &= \rho\, dt,
+\end{align}
+with the article's calibration $s_0 = 100$, $v_0 = 0.04$, $\alpha = 1$,
+$b = 0.04$, $\sigma = 2$, $\rho = -0.7$.  The interest rate is set to
+zero throughout, so $S^1$ is a $\Q$-martingale.  The maturity is
+$T = 30/365$ (30 trading days) discretised into $n = 30$ steps.
+
+The Feller condition $2\alpha b \ge \sigma^2$, which guarantees that
+$V_t$ remains strictly positive almost surely, reads
+\(
+2\alpha b = 0.08 \quad \text{vs.} \quad \sigma^2 = 4,
+\)
+i.e.\ it is violated by a factor of fifty.  In our regime $V_t$ touches
+zero with positive probability and standard discretisation schemes
+(Euler, Milstein, full truncation) accumulate substantial bias near the
+origin.
+
+\subsection{Exact CIR sampling via the Poisson--Gamma mixture}
+
+The conditional law of $V_{t+\Delta t}$ given $V_t$ is known
+analytically: with
+\[
+c = \frac{\sigma^2 (1 - e^{-\alpha \Delta t})}{4\alpha},
+\qquad d_{\chi^2} = \frac{4\alpha b}{\sigma^2},
+\qquad \lambda(V_t) = \frac{V_t\, e^{-\alpha \Delta t}}{c},
+\]
+the variance increment satisfies $V_{t+\Delta t} = c X$, where $X \sim
+\chi^2_{d_{\chi^2}}(\lambda(V_t))$ is a non-central $\chi^2$ random
+variable with $d_{\chi^2}$ degrees of freedom and non-centrality
+$\lambda(V_t)$.
+
+For our parameter set $d_{\chi^2} = 0.08 \ll 1$, and direct sampling
+via \texttt{numpy.random.noncentral\_chisquare} is unreliable because
+its rejection algorithm degrades sharply when the degrees of freedom
+drop below one.  We rely instead on the \emph{Poisson--Gamma mixture}
+representation \citep[Section~3.4]{Glasserman2004MonteCarlo}:
+\[
+X \stackrel{d}{=} 2\, G\bigl(d_{\chi^2}/2 + N, 1\bigr),
+\qquad N \sim \mathrm{Poisson}\bigl(\lambda(V_t)/2\bigr),
+\]
+where $G$ denotes a Gamma random variable.  This decomposition is
+numerically stable down to arbitrarily small $d_{\chi^2}$ because both
+sub-steps (Poisson and Gamma) are well-conditioned.
+
+\subsection{The Broadie--Kaya log-spot scheme}
+
+Given an \emph{exact} variance trajectory $(V_{t_k})_{k=0}^{n}$ we
+discretise the log-spot via the simplified Broadie--Kaya scheme
+\citep{Andersen2008Heston, AndersenJaeckelKahl2010}.  Apply Itô's lemma
+to $\log S^1_t$ and the identity
+\[
+\int_{t_k}^{t_{k+1}} \sqrt{V_s}\, dW_s = \frac{1}{\sigma}\bigl(V_{t_{k+1}} - V_{t_k} - \alpha b\, \Delta t + \alpha \int_{t_k}^{t_{k+1}} V_s\, ds\bigr).
+\]
+Replacing the unobservable $\int V_s\, ds$ by the trapezoidal
+approximation $\frac{\Delta t}{2}(V_{t_k} + V_{t_{k+1}})$ gives a
+conditionally Gaussian update
+\[
+\log S^1_{t_{k+1}} = \log S^1_{t_k} + K_0 + K_1 V_{t_k} + K_2 V_{t_{k+1}} + \sqrt{K_3 V_{t_k} + K_4 V_{t_{k+1}}}\, Z,
+\]
+with $Z \sim \mathcal{N}(0,1)$ independent of $\Fc_{t_k}$, and the
+deterministic constants
+\begin{align*}
+K_0 &= -\rho\, \alpha\, b\, \Delta t / \sigma, &
+K_1 &= \tfrac{1}{2}\Delta t (\alpha\rho/\sigma - \tfrac{1}{2}) - \rho/\sigma, \\
+K_2 &= \tfrac{1}{2}\Delta t (\alpha\rho/\sigma - \tfrac{1}{2}) + \rho/\sigma, &
+K_3 = K_4 &= \tfrac{1}{2} \Delta t (1 - \rho^2).
+\end{align*}
+This is consistent with the trapezoidal weights $\gamma_1 = \gamma_2 = 1/2$
+of \citet{Andersen2008Heston}.
+
+\subsection{Variance-swap price as a tradable}
+
+The article's second hedging instrument is the price process of a
+maturity-$T$ variance swap:
+\[
+S^2_t = \E_\Q\!\left[ \int_0^T V_s\, ds \,\middle|\, \Fc_t \right]
+= \int_0^t V_s\, ds + L(t, V_t),
+\]
+where, owing to the affine structure of the CIR process,
+\[
+L(t, v) = \frac{v - b}{\alpha}\bigl(1 - e^{-\alpha(T-t)}\bigr) + b (T - t).
+\]
+We approximate $\int_0^t V_s\, ds$ by its trapezoidal sum along the
+trading dates and combine with the closed form for $L$; the resulting
+two-asset price process $S = (S^1, S^2)$ is what the network trades.
+
+\subsection{Validation}
+
+The Heston simulator is validated by three tests in
+\texttt{tests/test\_heston.py}:
+\begin{enumerate}[leftmargin=*]
+\item the conditional mean and variance of $V_T$ given $V_0$ match the
+  closed-form CIR moments to better than $1\%$ in relative error on
+  $200{,}000$ paths;
+\item $\E[S^1_T] = s_0$ within Monte-Carlo noise (the spot is a
+  martingale);
+\item the variance-swap residual $L(t, b)$ reduces to $b(T-t)$ at the
+  stationary value and to $0$ at maturity.
+\end{enumerate}
+The \citet{Lewis2001OptionValuation} Fourier pricer that we use as a reference for the
+risk-neutral price $q$ (Section~\ref{sec:experiments}) matches the
+exact-sampling Monte-Carlo estimator to within MC standard error on
+$500{,}000$ paths.

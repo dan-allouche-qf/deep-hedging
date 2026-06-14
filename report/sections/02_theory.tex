@@ -1,0 +1,124 @@
+\subsection{Discrete-time market with frictions}
+
+Let $T > 0$ be a maturity and $0 = t_0 < t_1 < \cdots < t_n = T$ a finite
+set of trading dates.  Fix a finite probability space
+$(\Omega, \Fc, \P)$ and let
+$I_k : \Omega \to \R^r$ collect the public information observable at
+time $t_k$: prices of the hedging instruments, implied volatilities or
+realised-volatility filters, trading signals, balance-sheet quantities,
+and so on.  We write $\Fc = (\Fc_k)_{k=0}^n$ for the filtration generated
+by $(I_0, \ldots, I_k)$.
+
+The market contains $d$ \emph{hedging instruments} with mid-prices
+$S = (S_k)_{k=0}^{n}$, an $\R^d$-valued $\Fc$-adapted process.  In the
+article's experiments the hedging instruments are the spot $S^{1}$ and a
+variance-swap price $S^{2}$ (Section~\ref{sec:heston-sim}); we do
+\emph{not} require $S$ to be a martingale.
+
+The portfolio of derivatives is represented by its terminal payoff $Z
+\in \X = L^0(\Omega, \Fc_T, \P; \R)$, an $\Fc_T$-measurable random
+variable.  The agent's holdings in the hedging instruments are an
+$\R^d$-valued $\Fc$-adapted process
+$\delta = (\delta_0, \ldots, \delta_{n-1})$, with boundary conditions
+$\delta_{-1} \equiv 0$ (no initial position) and $\delta_n \equiv 0$
+(full liquidation at maturity).
+
+A trade of size $n = \delta_k - \delta_{k-1}$ at time $t_k$ incurs a
+non-negative, normalised, upper-semi-continuous cost $c_k(n)$
+(article eq.~(2)).  The article lists three canonical specifications:
+\begin{align*}
+\text{Proportional:} && c_k(n) &= \sum_{i=1}^d \eps^i \, S_k^i \, |n^i|, \\
+\text{Fixed:} && c_k(n) &= \sum_{i=1}^d \eps^i \, \one_{\{|n^i| \ge \eps_{\min}\}}, \\
+\text{Cross-asset (BS vega):} && \text{(eq. above Remark~1 of \citealp{Buehler2019DeepHedging}).}
+\end{align*}
+The total cost accumulated up to maturity is
+$C_T(\delta) = \sum_{k=0}^{n} c_k(\delta_k - \delta_{k-1})$.
+
+The trading is self-financed.  The agent's terminal wealth, net of an
+initial cash injection $p_0 \in \R$, is therefore (eq.~(1))
+\begin{equation}\label{eq:pl}
+\PL_T(Z, p_0, \delta) := -Z + p_0 + (\delta \cdot S)_T - C_T(\delta),
+\qquad (\delta \cdot S)_T := \sum_{k=0}^{n-1} \delta_k \cdot (S_{k+1} - S_k).
+\end{equation}
+
+\subsection{Convex risk measures}
+
+Following \citet{FollmerSchied2016} we measure the riskiness of a
+position $X \in \X$ via a convex risk measure $\rho : \X \to \R$:
+
+\begin{definition}
+A functional $\rho : \X \to \R$ is a \emph{convex risk measure} if it is
+monotone (decreasing), convex, and cash-invariant, i.e.\
+$\rho(X+c) = \rho(X) - c$ for any $c \in \R$.  We say $\rho$ is
+\emph{normalised} if $\rho(0) = 0$.
+\end{definition}
+
+The optimisation problem of the deep-hedging framework is
+\begin{equation}\label{eq:pi}
+\pi(X) := \inf_{\delta \in \Hp} \rho\!\bigl( X + (\delta\cdot S)_T - C_T(\delta) \bigr),
+\end{equation}
+where $\Hp$ is the set of admissible strategies (potentially with
+trading constraints).  The functional $\pi$ is again monotone,
+cash-invariant and convex; the \emph{indifference price} of a liability
+$Z$ is
+\begin{equation}\label{eq:p}
+p(Z) := \pi(-Z) - \pi(0).
+\end{equation}
+
+\subsection{Two important sub-classes}
+
+\paragraph{Average value-at-risk (CVaR).}
+Equation~(28) of the article defines
+\begin{equation}\label{eq:avar}
+\AVaR_\alpha(X) = \frac{1}{1-\alpha} \int_{\alpha}^{1} \VaR_\gamma(X)\, d\gamma,
+\qquad \VaR_\gamma(X) := \inf\{m \in \R : \P(X < -m) \le \gamma\}.
+\end{equation}
+By the Rockafellar--Uryasev identity \citep{RockafellarUryasev2000},
+$\AVaR_\alpha$ admits the OCE-representation
+\begin{equation}\label{eq:cvar-oce}
+\AVaR_\alpha(X) = \inf_{w \in \R} \Bigl\{ w + \frac{1}{1-\alpha} \E\bigl[(-X - w)^+\bigr] \Bigr\}.
+\end{equation}
+
+\paragraph{Entropic risk measure.}
+With exponential-utility risk-aversion $\lambda > 0$,
+\begin{equation}\label{eq:entropic}
+\rho_\lambda^{\mathrm{ent}}(X) = \frac{1}{\lambda} \log \E\!\bigl[ \exp(-\lambda X) \bigr],
+\end{equation}
+which is itself the OCE associated to $\ell(x) = \exp(\lambda x) -
+(1+\log\lambda)/\lambda$ (Example~2 of the article).  Lemma~3.4 of the
+article shows that the indifference price under $\rho_\lambda^{\mathrm{ent}}$
+coincides with the exponential-utility indifference price of
+\citet{HodgesNeuberger1989}.
+
+\subsection{Optimized certainty equivalents}
+
+Both special cases above belong to the family of \emph{optimized
+certainty equivalents} introduced by \citet{BenTalTeboulle2007OCE} and
+exploited in the article.  Given a loss function $\ell : \R \to \R$
+(non-decreasing, convex, continuous), set
+\begin{equation}\label{eq:oce}
+\rho_\ell(X) := \inf_{w \in \R} \Bigl\{ w + \E\bigl[\ell(-X - w)\bigr] \Bigr\}, \qquad X \in \X.
+\end{equation}
+
+\begin{lemma}[OCE properties, Lemma~3.5 of \citealp{Buehler2019DeepHedging}]
+The functional $\rho_\ell$ defined by~\eqref{eq:oce} is a convex risk
+measure.
+\end{lemma}
+
+In our experiments we use~\eqref{eq:oce} as the underlying \emph{loss}
+for stochastic gradient descent.  Crucially, $w$ in~\eqref{eq:oce} is a
+free parameter and \emph{must} be optimised jointly with the strategy
+parameters; we represent $w$ as an \texttt{nn.Parameter} alongside the
+network weights and rely on Adam to update the entire vector at every
+mini-batch step (Section~\ref{sec:algorithm}).
+
+\subsection{Universal approximation}
+
+The theoretical underpinning of the deep-hedging algorithm is the
+universal-approximation theorem of \citet{Hornik1991}: a feed-forward
+network with sufficiently many neurons can approximate any continuous
+function on a compact set with arbitrary precision in $L^p$.  The
+article's Theorem~4.1 transports this statement to the constrained
+optimisation problem~\eqref{eq:pi} and shows (Proposition~4.3) that the
+neural-network indifference price $\pi^M(X)$ converges to the true value
+$\pi(X)$ as the network's capacity $M \to \infty$.

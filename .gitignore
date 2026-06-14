@@ -1,0 +1,47 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# IDEs / tooling
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Cached artifacts
+results/paths/
+results/models/
+data/sp500/*.csv
+data/sp500/*.parquet
+
+# LaTeX intermediate
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.bbl
+report/*.blg
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+report/sections/*.aux
+
+# Experiment-runner scratch: per-run status, logs, backups (not reproduction artefacts)
+results/*.log
+results/**/*.log
+results/logs/
+results/*STATUS*.json
+results/*COMPLETE*.json
+results/tables/_oldscale_backup/
+results/tables/*_backup.json
+# macOS Finder duplicates (e.g. "main 2.pdf")
+*[0-9].pdf
+**/* [0-9].*

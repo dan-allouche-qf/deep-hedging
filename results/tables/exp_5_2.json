@@ -1,0 +1,23 @@
+{
+  "section": "5.2",
+  "n_train": 500000,
+  "n_test": 500000,
+  "n_steps": 30,
+  "T": 0.0821917808219178,
+  "alpha_cvar": 0.5,
+  "q_mc": 1.6929363012313843,
+  "p0_simpler": 1.9808998107910156,
+  "p0_recurrent": 2.5539727210998535,
+  "mean_pnl_deep_simpler": -1.6919362545013428,
+  "mean_pnl_deep_recurrent": -1.6941169500350952,
+  "mean_pnl_model": -0.021066432038906433,
+  "cvar_alpha_simpler": 1.980670690536499,
+  "cvar_alpha_recurrent": 2.553865432739258,
+  "mse_simpler": 3.0776853561401367,
+  "mse_recurrent": 4.345943927764893,
+  "epochs_simpler": 20,
+  "epochs_recurrent": 30,
+  "batch": 1024,
+  "lr_simpler": 0.005,
+  "lr_recurrent": 0.005
+}

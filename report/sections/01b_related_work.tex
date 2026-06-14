@@ -1,0 +1,99 @@
+\subsection{Subsequent deep-hedging variants}
+
+Since the publication of \citet{Buehler2019DeepHedging}, the deep-hedging
+programme has been extended in several directions.  \citet{Imaki2022NTB}
+propose a \emph{no-transaction-band} parametrisation that hardwires the
+``do-nothing region'' of an asymptotic Whalley--Wilmott optimal strategy
+into the network architecture and demonstrate that the constraint
+substantially reduces the variance of the hedging error in the
+small-cost regime.  Signature-based approaches \citep{Lyons2014Sig,
+Bayer2020Signature} replace the per-time-step feed-forward map by a
+learnable linear combination of path signatures, exploiting the universal
+approximation property of signatures on path space and removing the
+per-time-step parameter blow-up of the original construction.
+\citet{Cuchiero2022Signature} extend this line of work to coherent
+risk measures via a maximum-mean-discrepancy formulation.  In a more
+robust direction, \citet{MuellerSchied2022} formulate deep hedging
+under model uncertainty as a saddle-point problem over a Wasserstein
+ball, and show that the worst-case dynamics can be jointly trained
+with the hedging strategy.  Beyond the architecture axis, the market
+model and the training paradigm have both been generalised:
+\citet{HorvathTeichmannZuric2021} hedge under rough-Bergomi dynamics,
+where the non-Markovian state requires path-dependent features;
+\citet{Buehler2020MarketGenerator} replace the parametric simulator
+by a signature-based variational autoencoder trained on small data;
+and \citet{Murray2022ActorCritic} recast deep hedging as actor-critic
+reinforcement learning with OCE-Bellman value functions, producing a
+single policy valid across risk-aversion levels and initial
+portfolios.
+
+Most of these subsequent variants remain outside the scope of the
+present reproduction: comparing them to the original article's
+results is itself a research question best answered after the
+original numbers are independently confirmed.  We make one deliberate
+exception: the no-transaction-band architecture of
+\citet{Imaki2022NTB}, precisely because it bears on a question our
+diagnostics leave open --- whether the residual Section-5.3a
+discrepancies are an \emph{optimisation} phenomenon.  Their analysis
+attributes the slow training of vanilla deep hedging under costs to
+``action dependence'' (the gradient of every band edge flowing
+through the whole chain of holdings), proves band-optimality for
+smooth utilities (building on \citet{DavisNorman1990} and
+\citet{DavisPanasZariphopoulou1993}), and explicitly leaves the
+multi-instrument case as an open problem (their conclusion names ``a
+derivative of an asset with stochastic volatility [that] requires a
+volatility swap as well as the asset itself'' --- exactly the setting of
+Section~5.3a).  Extension~4 (Section~\ref{sec:extensions}) runs the NTB
+there.  We distinguish this from the multi-instrument deep hedging of
+\citet{Carbonneau2021DeepEqualRisk}, who hedge with several instruments
+but using standard feed-forward position policies (no explicit no-trade
+band); to our knowledge a \emph{learned} multi-instrument no-trade
+region has not previously been exhibited or visualised.
+
+\subsection{Architectural choices in path-dependent neural networks}
+
+The original article uses a \emph{semi-recurrent} feed-forward
+construction in which the previous-step holding $\delta_{k-1}$ is
+appended to the time-$k$ feature vector $I_k$ but each time step has
+its own dense network with no parameter sharing across $k$.  This
+choice is a conscious trade-off: per-step networks have more capacity
+than a single shared network, but require more samples to train and
+make the loss landscape more anisotropic.  In sequence-learning at
+large, the standard alternative is to share weights across time steps
+via a recurrent cell --- LSTM \citep{HochreiterSchmidhuber1997LSTM} or
+GRU \citep{Cho2014GRU} --- so that the per-step parameter count is
+independent of the trading horizon.  Section~\ref{sec:extensions}
+quantifies the gap between the two choices on the article's frictional
+market.
+
+\subsection{Reproducibility in machine-learning-for-finance}
+
+\citet{LopezDePrado2018Reproducibility} surveys the reproducibility crisis
+in quantitative-finance machine learning and identifies sample-size and
+hyperparameter-budget reporting as the dominant sources of irreproducible
+results.  The closest published reproduction of a deep-hedging paper that
+we are aware of is the experimental section of \citet{Imaki2022NTB}, who
+benchmark their no-transaction-band proposal against
+\citet{Buehler2019DeepHedging} and report numbers in the same ballpark on
+the Heston-with-cost test bed but at a substantially smaller training
+budget than the original paper.  Our reproduction differs from
+\citet{Imaki2022NTB}'s benchmarking by (a) targeting bit-level
+reproducibility of every figure and table of the original article, not
+just the headline summary statistics, and (b) reporting multi-seed
+statistical uncertainty for every reproduced quantity.
+
+\subsection{Position of this work}
+
+The contribution of the present manuscript is not methodological.  We
+do not propose a new algorithm and we do not claim improvement on the
+article's framework.  Our contribution is a careful, multi-seed,
+publicly-reproducible re-implementation of the original article, an
+honest documentation of which quantitative claims survive an
+independent run and which do not, and a small set of controlled
+extensions (architecture comparisons across training budgets ---
+LSTM/GRU and a causal-attention Transformer
+\citep{Vaswani2017Attention} --- hyperparameter sensitivity,
+Wang-transform spectral risk, a closed-form Whalley--Wilmott band
+benchmark, and the no-transaction-band network of
+\citet{Imaki2022NTB} on the open $d > 1$ case) intended to inform the
+reader's choice of variant.

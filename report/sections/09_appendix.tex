@@ -1,0 +1,76 @@
+\appendix
+
+\section{Detailed hyperparameters}\label{app:hyperparams}
+
+Table~\ref{tab:hyperparams} lists the training hyperparameters used to
+produce every result in the manuscript.  All experiments are
+single-machine CPU runs (no GPU/MPS) on an Apple M-series laptop;
+per-experiment wall-clock budgets are listed in
+\texttt{REPRODUCE.md}.  The $N_{\mathrm{train}}$, epoch and seed-count
+columns are generated from the canonical JSON artefacts by
+\texttt{report/build\_numbers.py} and cannot drift from the data.
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/hyperparams_table.tex}
+\caption{Training hyperparameters per experiment, generated from the
+  result artefacts under \texttt{results/tables/}.  All experiments
+  use Adam (default $\beta_1, \beta_2$).  ``Risk'' refers to the
+  training-time objective, not the test-time evaluation metric.}
+\label{tab:hyperparams}
+\end{table}
+
+\section{Architecture specifications}\label{app:architectures}
+
+\paragraph{Simpler FFN (article's baseline).}  For each time step
+$k = 0, \ldots, n - 1$, an independent two-hidden-layer feed-forward
+network $F^{\theta_k} : \R^{f} \to \R^d$ maps the feature vector
+$I_k = (\log S^1_k, V_k)$ (or $(\log S_k)$ in the BS case;
+$(\log S_k, \log \sigma^{\mathrm{GARCH}}_k)$ in the S\&P500 case) to the
+$d$ instrument holdings $\delta^\theta_k$.  Each hidden layer has
+width $d + 15$ (width $12 n_H$ for the high-dimensional setup; width
+$40$ for the S\&P500 experiment), uses a ReLU activation, and is
+preceded by a batch-normalisation layer with
+\texttt{track\_running\_stats=False}.  The network output is linear
+(no activation).
+
+\paragraph{Semi-recurrent FFN (article's path-dependent design).}
+Same as ``simpler'' except the input to step $k$ is the augmented
+vector $(I_k, \delta^\theta_{k-1})$.  At $k = 0$ the second block is
+zero-padded.  Per-step parameter blocks $\theta_k$ remain disjoint.
+
+\paragraph{LSTM / GRU (Extension 1).}  A single recurrent cell with
+hidden size $32$, shared across all $n$ time steps, followed by a
+linear read-out layer of shape $(32, d)$.  We use PyTorch's built-in
+\texttt{LSTMCell} / \texttt{GRUCell}.  The hidden state at $k = 0$ is
+initialised to zero.
+
+\section{Multi-seed numerical summary}\label{app:multiseed}
+
+Table~\ref{tab:multiseed} reports the per-experiment multi-seed
+statistics that drive the comparison table in
+Section~\ref{sec:discussion}.  All cells are computed from JSON files
+under \texttt{results/tables/} with one file per experiment; the
+script \texttt{report/build\_numbers.py} converts these into the LaTeX
+include files used in the manuscript.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}l l c c@{}}
+  \toprule
+  Experiment & Quantity & Mean $\pm$ std & Seeds \\
+  \midrule
+  5.2 simpler   & $p_0^\theta$            & \input{tables/exp_5_2_p0_simpler.tex} & \input{tables/exp_5_2_n_seeds.tex} \\
+  5.3a simpler  & $p_0^\theta$ (0.99-CVaR) & \input{tables/exp_5_3_p0_099_simpler_ms.tex} & \input{tables/exp_5_3a_n_seeds.tex} \\
+  5.4 ratio     & $\mathrm{MSE}_5 / (5 \mathrm{MSE}_1)$ & \input{tables/exp_5_4_ratio_ms.tex} & \input{tables/exp_5_4_n_seeds.tex} \\
+  5.5 ($T=240$) & deep MSE                & \input{tables/exp_5_5_mse_deep_240_ms.tex} & \input{tables/exp_5_5_n_seeds.tex} \\
+  5.5 ($T=240$) & BS MSE                  & \input{tables/exp_5_5_mse_bs_240_ms.tex} & \input{tables/exp_5_5_n_seeds.tex} \\
+  \bottomrule
+\end{tabular}
+\caption{Multi-seed mean $\pm$ standard deviation across independent
+  training seeds for each experiment; seed counts are read from the
+  JSON artefacts.}
+\label{tab:multiseed}
+\end{table}

@@ -1,0 +1,181 @@
+\documentclass[11pt, a4paper]{article}
+
+% ---------------- packages ----------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage[round]{natbib}
+\usepackage[table]{xcolor}
+\definecolor{darkgreen}{rgb}{0.0, 0.5, 0.0}
+\usepackage{hyperref}
+\usepackage{cleveref}
+% \usepackage{algorithm}  % unavailable in default tex live; algorithm written inline
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!70!black,
+  citecolor=teal,
+  urlcolor=blue!70!black,
+}
+
+% ---------------- math macros ----------------
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Fc}{\mathcal{F}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Hp}{\mathcal{H}}
+\newcommand{\NN}{\mathcal{NN}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\Tr}{\mathsf{T}}
+\newcommand{\opt}{\star}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\VaR}{VaR}
+\DeclareMathOperator{\AVaR}{AVaR}
+\DeclareMathOperator{\CVaR}{CVaR}
+\DeclareMathOperator{\OCE}{OCE}
+\DeclareMathOperator{\PL}{PL}
+
+% ---------------- theorem environments ----------------
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+% ---------------- title block ----------------
+\title{An Independent Reproduction of Deep Hedging \\
+       \large {\normalfont \citet{Buehler2019DeepHedging} revisited
+       with multi-seed validation}}
+\author{Dan Allouche}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent
+The \emph{deep hedging} framework of \citet{Buehler2019DeepHedging}
+parametrises a discrete-time hedging strategy by a sequence of feed-forward
+neural networks and trains them to minimise a convex risk measure on the
+terminal hedging error.  In this article we present an independent
+re-implementation of the framework in PyTorch and a quantitative
+reproduction of all four numerical experiments of the original paper
+(Heston model with and without proportional transaction cost, a
+high-dimensional five-Heston market, and a daily S\&P500 hedging
+exercise on synthetic paths from a calibrated GJR-GARCH(1,1) Student-$t$
+process).  Every main experiment is repeated under multiple training
+seeds (five by default, ten for the high-dimensional decoupling test,
+four at the article's full $N = 2 \cdot 10^7$ S\&P500 scale) to quantify
+run-to-run variability.
+
+At the article's own training scale ($N = 2 \cdot 10^7$ paths,
+streamed on a single CPU laptop) we reproduce its headline economic
+claim: on the S\&P500 experiment the deep hedge attains a
+$29 \pm 2 \%$ lower out-of-sample mean-squared hedging error than the
+daily-recalibrated Black--Scholes benchmark at the $240$-day horizon,
+across four independent seeds at the full $N = 2 \cdot 10^7$ (the
+article reports ``around 20\%''), an ordering also confirmed in $5/5$
+seeds at $N = 5 \cdot 10^6$.  We also reproduce the risk-neutral Heston call
+price ($q = 1.69$), the $0.5$-CVaR indifference price
+($p_0^\theta = 1.98 \pm 0.03$ across five seeds vs.\ the article's
+$1.94$), and the qualitative Whalley--Wilmott $O(\eps^{2/3})$
+small-cost regime.
+
+A careful re-anchoring of every comparison against the published text
+resolves two apparent failures of our earlier drafts: the widely
+quoted $0.99$-CVaR price of $3.49$ is the article's
+\emph{frictionless} value, while its with-cost targets (the typeset
+table inside its Figure~5: $5.51$ recurrent / $6.74$ simpler) are
+reproduced to the right magnitude --- our simpler network in fact
+trains to a \emph{lower} price ($4.79 \pm 0.11$ across five seeds with
+independent training paths); and the five-Heston
+decoupling bound $\le 1$ holds only for exact optima, the article's
+own realised ratio being $1.13$, statistically consistent with our
+$1.35 \pm 0.30$ and recovered to $1.07$ with adequate network
+capacity.  The one claim our reproduction robustly contradicts is the
+\emph{architecture ordering} under transaction costs: the article's
+recurrent network beats its simpler one, ours is the reverse, and we
+rule out weight-sharing, training scale and several fine-tuning
+schedules as explanations.  Every deviation from the article's setup
+is documented in a dedicated table.
+
+Beyond reproduction, we contribute four controlled extensions: a
+training-budget study showing that the architecture ranking
+\emph{flips} with sample size (parameter sharing wins when data is
+scarce, the article's per-step design wins at scale, and a
+causal-attention Transformer dominates the panel outright), a
+hyperparameter-sensitivity sweep, Wang-transform distortion risk
+measures as a smooth bridge between CVaR levels, and --- as the
+flagship --- the no-transaction-band network of
+\citet{Imaki2022NTB} carried to the multi-instrument case its authors
+leave open, with a closed-form Whalley--Wilmott band as a training-free
+benchmark.  All code, the SHA256-pinned input data, and the exact
+command lines that produce every figure and table are available at
+\textit{[repository URL]}.
+\end{abstract}
+
+\tableofcontents
+
+% ============================================================================
+\section{Introduction}\label{sec:intro}
+\input{sections/01_introduction}
+
+% ============================================================================
+\section{Related work}\label{sec:related}
+\input{sections/01b_related_work}
+
+% ============================================================================
+\section{Theoretical framework}\label{sec:theory}
+\input{sections/02_theory}
+
+% ============================================================================
+\section{Algorithm}\label{sec:algorithm}
+\input{sections/03_algorithm}
+
+% ============================================================================
+\section{Heston simulation}\label{sec:heston-sim}
+\input{sections/04_heston}
+
+% ============================================================================
+\section{Numerical experiments}\label{sec:experiments}
+\input{sections/05_experiments}
+
+% ============================================================================
+\section{Extensions}\label{sec:extensions}
+\input{sections/06_extensions}
+
+% ============================================================================
+\section{Discussion}\label{sec:discussion}
+\input{sections/07_discussion}
+
+% ============================================================================
+\section{Conclusion}\label{sec:conclusion}
+\input{sections/08_conclusion}
+
+% ---------------- references ----------------
+\bibliographystyle{apalike}
+\bibliography{references}
+
+% ---------------- appendix ----------------
+\input{sections/09_appendix}
+
+\end{document}

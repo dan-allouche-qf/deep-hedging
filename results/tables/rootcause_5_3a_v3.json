@@ -1,0 +1,18 @@
+{
+  "section": "5.3a attempt B v3 (gentle schedules)",
+  "n_train": 500000,
+  "eps": 0.01,
+  "article_target_p0": 3.49,
+  "results": {
+    "gentle_anneal": {
+      "p0_cvar99": 11.902814865112305,
+      "cvar99": 6.822298049926758,
+      "mean_pnl": -2.7726874351501465
+    },
+    "long_finetune": {
+      "p0_cvar99": 4.863033771514893,
+      "cvar99": 4.837294578552246,
+      "mean_pnl": -3.398056983947754
+    }
+  }
+}
